@@ -33,7 +33,18 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
   console.log(`[build:mac] local update version ${identity.version}`)
   execFileSync(
     process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm',
-    ['exec', 'electron-builder', '--config', 'config/electron-builder.config.cjs', '--mac'],
+    [
+      'exec',
+      'electron-builder',
+      '--config',
+      'config/electron-builder.config.cjs',
+      '--mac',
+      // Why: lets callers narrow the build without restating build:mac's prerequisite chain —
+      // install:mac passes `--dir --arm64` to skip the installer targets it never uses.
+      // Why the filter: `pnpm run build:mac -- --dir` forwards the bare `--` too, and
+      // electron-builder's yargs reads it as end-of-options and drops every flag after it.
+      ...process.argv.slice(2).filter((arg) => arg !== '--')
+    ],
     {
       env: {
         ...process.env,
