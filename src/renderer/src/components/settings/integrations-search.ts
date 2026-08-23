@@ -192,6 +192,37 @@ export const getIntegrationsPaneSearchEntries = createLocalizedCatalog(() => [
   },
   {
     title: translate(
+      'auto.components.settings.integrations.search.katanaTitle',
+      'Katana Integration'
+    ),
+    description: translate(
+      'auto.components.settings.integrations.search.katanaDescription',
+      'Connect Katana with an MCP endpoint and a personal access token.'
+    ),
+    keywords: [
+      ...translateSearchKeyword('auto.components.settings.integrations.search.katana', 'katana'),
+      ...translateSearchKeyword('auto.components.settings.integrations.search.qubidu', 'qubidu'),
+      ...translateSearchKeyword(
+        'auto.components.settings.integrations.search.c450244ad7',
+        'integration'
+      ),
+      ...translateSearchKeyword('auto.components.settings.integrations.search.mcp', 'mcp'),
+      ...translateSearchKeyword(
+        'auto.components.settings.integrations.search.personalAccessToken',
+        'personal access token'
+      ),
+      ...translateSearchKeyword(
+        'auto.components.settings.integrations.search.3c3d3d8ffa',
+        'connect'
+      ),
+      ...translateSearchKeyword(
+        'auto.components.settings.integrations.search.a626990bd2',
+        'disconnect'
+      )
+    ]
+  },
+  {
+    title: translate(
       'auto.components.settings.integrations.search.b027b4b318',
       'Linear Integration'
     ),

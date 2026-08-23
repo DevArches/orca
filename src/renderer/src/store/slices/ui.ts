@@ -717,7 +717,7 @@ export type UISlice = {
     note: string
     attachments: string[]
     linkedWorkItem: {
-      provider?: 'github' | 'gitlab' | 'linear' | 'jira'
+      provider?: 'github' | 'gitlab' | 'linear' | 'jira' | 'katana'
       type: 'issue' | 'pr' | 'mr'
       number: number
       title: string

@@ -27,6 +27,9 @@ export function useTaskSourceProviderReadiness(
   const jiraStatus = useAppStore((s) => s.jiraStatus)
   const jiraStatusChecked = useAppStore((s) => s.jiraStatusChecked)
   const jiraStatusContextKey = useAppStore((s) => s.jiraStatusContextKey)
+  const katanaStatus = useAppStore((s) => s.katanaStatus)
+  const katanaStatusChecked = useAppStore((s) => s.katanaStatusChecked)
+  const katanaStatusContextKey = useAppStore((s) => s.katanaStatusContextKey)
   const linearConnected = useLinearProviderConnected()
   const linearStatusChecked = useAppStore((s) => s.linearStatusChecked)
   const linearStatusContextKey = useAppStore((s) => s.linearStatusContextKey)
@@ -58,6 +61,9 @@ export function useTaskSourceProviderReadiness(
     preflightStatus.glab.authenticated === true
   const jiraChecking = jiraStatusContextKey !== providerRuntimeContextKey || !jiraStatusChecked
   const jiraConnected = !jiraChecking && jiraStatus.connected === true
+  const katanaChecking =
+    katanaStatusContextKey !== providerRuntimeContextKey || !katanaStatusChecked
+  const katanaConnected = !katanaChecking && katanaStatus.connected === true
   const linearChecking =
     linearStatusContextKey !== providerRuntimeContextKey || !linearStatusChecked
   // Normalization returns a new array, so memoize by provider contents.
@@ -89,6 +95,11 @@ export function useTaskSourceProviderReadiness(
         connected: jiraConnected,
         checking: jiraChecking,
         visible: visible.has('jira')
+      },
+      katana: {
+        connected: katanaConnected,
+        checking: katanaChecking,
+        visible: visible.has('katana')
       }
     }
   }, [
@@ -96,6 +107,8 @@ export function useTaskSourceProviderReadiness(
     gitlabConnected,
     jiraChecking,
     jiraConnected,
+    katanaChecking,
+    katanaConnected,
     linearChecking,
     linearConnected,
     linearSkillInstalled,

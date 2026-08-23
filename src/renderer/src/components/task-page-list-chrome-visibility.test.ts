@@ -12,7 +12,8 @@ const baseState: TaskPageListChromeVisibilityState = {
   hasJiraDetail: false,
   hasLinearIssueDetail: false,
   hasLinearProjectContext: false,
-  hasLinearViewContext: false
+  hasLinearViewContext: false,
+  hasKatanaDetail: false
 }
 
 describe('shouldHideTaskPageListChrome', () => {
@@ -63,6 +64,25 @@ describe('shouldHideTaskPageListChrome', () => {
         taskSource: 'jira',
         hasGitHubDetail: true,
         hasGitLabDetail: true,
+        hasLinearIssueDetail: true
+      })
+    ).toBe(false)
+  })
+})
+
+describe('katana', () => {
+  it('keeps list chrome visible while katana has no detail surface', () => {
+    expect(
+      shouldHideTaskPageListChrome({ ...baseState, taskSource: 'katana', hasKatanaDetail: false })
+    ).toBe(false)
+  })
+
+  it('does not let another provider’s stale detail hide katana chrome', () => {
+    expect(
+      shouldHideTaskPageListChrome({
+        ...baseState,
+        taskSource: 'katana',
+        hasJiraDetail: true,
         hasLinearIssueDetail: true
       })
     ).toBe(false)

@@ -1,4 +1,5 @@
 import { getExecutionHostLabel } from '../../../../shared/execution-host'
+import { getTaskProviderLabel } from '../task-provider-label'
 import type { TaskSourceContext } from '../../../../shared/task-source-context'
 
 export type AutomationSourceDisplay = {
@@ -13,7 +14,7 @@ export function getAutomationSourceDisplay(
   if (!sourceContext) {
     return null
   }
-  const providerLabel = getProviderLabel(sourceContext.provider)
+  const providerLabel = getTaskProviderLabel(sourceContext.provider)
   const hostLabel =
     hostLabelById?.get(sourceContext.hostId) ?? getExecutionHostLabel(sourceContext.hostId)
   const identityLabel = getSourceIdentityLabel(sourceContext)
@@ -29,19 +30,6 @@ export function getAutomationSourceDisplay(
     .filter((part): part is string => Boolean(part))
     .join(' · ')
   return { label, title }
-}
-
-function getProviderLabel(provider: TaskSourceContext['provider']): string {
-  switch (provider) {
-    case 'github':
-      return 'GitHub'
-    case 'gitlab':
-      return 'GitLab'
-    case 'linear':
-      return 'Linear'
-    case 'jira':
-      return 'Jira'
-  }
 }
 
 function getSourceIdentityLabel(sourceContext: TaskSourceContext): string | null {

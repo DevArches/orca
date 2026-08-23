@@ -45,7 +45,7 @@ vi.mock('@/hooks/useInstalledAgentSkills', () => ({
   useInstalledAgentSkillNames: () => mocks.skill
 }))
 
-const ALL_PROVIDERS: readonly TaskProvider[] = ['github', 'gitlab', 'linear', 'jira']
+const ALL_PROVIDERS: readonly TaskProvider[] = ['github', 'gitlab', 'linear', 'jira', 'katana']
 
 let root: Root | null = null
 let container: HTMLDivElement | null = null
@@ -83,6 +83,9 @@ beforeEach(() => {
     jiraStatus: { connected: true },
     jiraStatusChecked: true,
     jiraStatusContextKey: 'local',
+    katanaStatus: { connected: true },
+    katanaStatusChecked: true,
+    katanaStatusContextKey: 'local',
     linearStatusChecked: true,
     linearStatusContextKey: 'local',
     linearConnected: true
@@ -116,12 +119,21 @@ describe('useTaskSourceProviderReadiness', () => {
     expect(latest?.github).toMatchObject({ connected: true, checking: false })
     expect(latest?.gitlab).toMatchObject({ connected: true, checking: false })
     expect(latest?.jira).toMatchObject({ connected: true, checking: false })
+    expect(latest?.katana).toMatchObject({ connected: true, checking: false })
     expect(latest?.linear).toMatchObject({
       connected: true,
       checking: false,
       skillInstalled: true,
       skillChecking: false
     })
+  })
+
+  it('reports Katana as checking until its status matches the runtime context', async () => {
+    mocks.state.katanaStatusContextKey = 'other-runtime'
+
+    await renderProbe()
+
+    expect(latest?.katana).toMatchObject({ connected: false, checking: true })
   })
 
   it('does not read code-host connection facts out of a failed preflight snapshot', async () => {
@@ -160,6 +172,7 @@ describe('useTaskSourceProviderReadiness', () => {
     expect(latest?.linear.visible).toBe(true)
     expect(latest?.gitlab.visible).toBe(false)
     expect(latest?.jira.visible).toBe(false)
+    expect(latest?.katana.visible).toBe(false)
   })
 
   it('recomputes visibility when the provider list changes', async () => {

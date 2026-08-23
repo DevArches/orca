@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { RpcDispatcher } from '../dispatcher'
 import type { RpcRequest } from '../core'
 import type { OrcaRuntimeService } from '../../orca-runtime'
+import { TASK_PROVIDERS } from '../../../../shared/task-providers'
 import { AUTOMATION_METHODS } from './automations'
 
 function makeRequest(method: string, params?: unknown): RpcRequest {
@@ -131,6 +132,46 @@ describe('automation RPC methods', () => {
         })
       )
     ).resolves.toMatchObject({ ok: false, error: { code: 'invalid_argument' } })
+  })
+
+  it('accepts a source context for every supported task provider', async () => {
+    const runtime = {
+      getRuntimeId: () => 'test-runtime',
+      createAutomation: vi.fn().mockResolvedValue({ id: 'auto-3' })
+    } as unknown as OrcaRuntimeService
+    const dispatcher = new RpcDispatcher({ runtime, methods: AUTOMATION_METHODS })
+
+    for (const provider of TASK_PROVIDERS) {
+      await expect(
+        dispatcher.dispatch(
+          makeRequest('automation.create', {
+            name: `Source ${provider}`,
+            prompt: 'Run',
+            agentId: 'codex',
+            repo: 'repo-1',
+            rrule: 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0',
+            dtstart: 1,
+            sourceContext: {
+              kind: 'task-source',
+              provider,
+              projectId: `${provider}:project-1`,
+              hostId: 'local',
+              providerIdentity: { provider }
+            }
+          })
+        )
+      ).resolves.toMatchObject({ ok: true })
+    }
+
+    expect(runtime.createAutomation).toHaveBeenCalledTimes(TASK_PROVIDERS.length)
+    expect(runtime.createAutomation).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        sourceContext: expect.objectContaining({
+          provider: 'katana',
+          providerIdentity: { provider: 'katana' }
+        })
+      })
+    )
   })
 
   it('preserves null baseBranch update values through the RPC boundary', async () => {

@@ -5013,7 +5013,8 @@
           "fee535205b": "Tasks",
           "d599269755": "Hide from sidebar",
           "artifacts": "Artifacts",
-          "skills": "Skills"
+          "skills": "Skills",
+          "openKatanaTasks": "Open Katana tasks"
         },
         "SidebarRepositoryFilterSection": {
           "d3a9c4cea1": "Clear",
@@ -8125,7 +8126,13 @@
           "integrationsHint": "Credentials for all providers also live under",
           "integrationsLink": "Integrations",
           "skillHint": ". After Linear is connected, usage examples stay under Settings → Linear.",
-          "incompleteBannerBodyWithLinear": "Hide providers you do not use, or expand a card and finish its steps. For Linear: API access, the agent skill, and Show in Tasks."
+          "incompleteBannerBodyWithLinear": "Hide providers you do not use, or expand a card and finish its steps. For Linear: API access, the agent skill, and Show in Tasks.",
+          "connectKatanaTitle": "Connect Katana",
+          "connectKatanaDescription": "Add your Katana MCP endpoint and a personal access token.",
+          "manageKatana": "Manage access",
+          "addKatana": "Add Katana access",
+          "katana": "Katana",
+          "katanaDescription": "Connect Katana with a personal access token and show its work items in Tasks."
         },
         "TerminalAppearanceSection": {
           "a14a427ae4": "Thickness of the pane divider line.",
@@ -9327,7 +9334,9 @@
             "7166b9090c": "GitHub authentication via the gh CLI.",
             "f16e41cc72": "GitHub Integration",
             "760e2446e0": "Bitbucket Cloud authentication with a saved API token or environment variables.",
-            "af5ae87847": "access token"
+            "af5ae87847": "access token",
+            "katanaTitle": "Katana Integration",
+            "katanaDescription": "Connect Katana with an MCP endpoint and a personal access token."
           }
         },
         "jira": {
@@ -11293,6 +11302,21 @@
         },
         "shortcutDefinitionCatalog": {
           "missionControlConflict": "Blocked by Mission Control. Remap here or change it in System Settings."
+        },
+        "katana": {
+          "integration": {
+            "card": {
+              "credentialsRemote": "Connect Katana with its MCP endpoint and a personal access token. Credentials are sent to the selected remote runtime and stored there with runtime-supported encryption.",
+              "credentialsLocal": "Connect Katana with its MCP endpoint and a personal access token. Credentials are stored locally and encrypted when local runtime storage supports it.",
+              "connectedDescription": "{{value0}} server{{value1}} connected",
+              "checkingDescription": "Checking Katana access before showing setup actions.",
+              "setupDescription": "Browse Katana work items and start workspaces from them.",
+              "connect": "Connect Katana",
+              "singleTokenHint": "Each connected Katana server has one personal access token stored by the active runtime.",
+              "addServer": "Add Katana server",
+              "staleHint": "Katana is connected for this runtime. Re-check if the server list looks stale."
+            }
+          }
         }
       },
       "right": {
@@ -15876,6 +15900,23 @@
         "expiredCompact": "Expired",
         "typeMarkdown": "Markdown",
         "typeHtml": "HTML"
+      },
+      "katana": {
+        "connect": {
+          "dialog": {
+            "storageRemote": "This token is stored by the active remote runtime.",
+            "storageLocal": "Local runtime tokens are stored on this device using Electron encrypted storage when available.",
+            "title": "Connect Katana",
+            "description": "Point Orca at your Katana MCP endpoint and paste a personal access token. Reconnecting replaces the stored token.",
+            "baseUrlLabel": "MCP endpoint",
+            "tokenLabel": "Personal access token",
+            "cancel": "Cancel",
+            "verifying": "Verifying...",
+            "connect": "Connect",
+            "baseUrlPlaceholder": "https://katana.example.com/mcp",
+            "tokenPlaceholder": "ktn_mcp_..."
+          }
+        }
       }
     },
     "i18n": {
@@ -16295,6 +16336,18 @@
         "days": "{{value0}}d",
         "underOneMinute": "<1m"
       }
+    },
+    "KatanaWorkItemList": {
+      "notConnected": "Connect Katana in Settings to see its work items here.",
+      "selectProject": "Select a project",
+      "loadFailed": "Couldn’t load Katana items",
+      "empty": "No work items in this project.",
+      "startWorkspace": "Start a workspace for this item"
+    },
+    "TaskPage": {
+      "katanaLinkSourceUnavailable": "Couldn’t link this Katana item. Reconnect Katana or pick the matching account, then try again.",
+      "katanaLinkUrlUnavailable": "Couldn’t build a link for this Katana item. Reconnect the account and try again.",
+      "katanaSourceLabel": "Katana"
     }
   },
   "dashboardPopout": {

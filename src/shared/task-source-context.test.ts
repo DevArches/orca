@@ -117,7 +117,7 @@ describe('task source context', () => {
     expect(local).not.toBe(enterpriseRepo)
   })
 
-  it('serializes provider identities for GitLab, Linear, and Jira cache scopes', () => {
+  it('serializes provider identities for GitLab, Linear, Jira, and Katana cache scopes', () => {
     const base = {
       projectId: 'project-1',
       hostId: LOCAL_EXECUTION_HOST_ID,
@@ -149,6 +149,50 @@ describe('task source context', () => {
         }
       })
     ).toContain(encodeURIComponent('https://example.atlassian.net/OPS'))
+    expect(
+      getTaskSourceCacheScope({
+        ...base,
+        provider: 'katana',
+        providerIdentity: {
+          provider: 'katana',
+          baseUrl: 'https://katana.example/mcp',
+          projectPublicId: 'prj_1'
+        }
+      })
+    ).toContain(encodeURIComponent('https://katana.example/mcp/prj_1'))
+  })
+
+  it('normalizes and round-trips a stored Katana source context', () => {
+    const stored = {
+      kind: 'task-source',
+      provider: 'katana',
+      projectId: 'katana:prj_1',
+      hostId: 'local',
+      providerIdentity: {
+        provider: 'katana',
+        accountId: 'acct-1',
+        baseUrl: ' https://katana.example/mcp ',
+        projectPublicId: 'prj_1'
+      }
+    }
+    expect(normalizeStoredTaskSourceContext(stored)?.providerIdentity).toEqual({
+      provider: 'katana',
+      accountId: 'acct-1',
+      baseUrl: 'https://katana.example/mcp',
+      projectPublicId: 'prj_1'
+    })
+    expect(
+      normalizeStoredTaskSourceContext({
+        ...stored,
+        providerIdentity: { ...stored.providerIdentity, accountId: 44 }
+      })
+    ).toBeNull()
+    expect(
+      areTaskSourceContextsEqual(normalizeStoredTaskSourceContext(stored), {
+        ...(normalizeStoredTaskSourceContext(stored) as TaskSourceContext),
+        providerIdentity: { provider: 'katana', accountId: 'acct-2' }
+      })
+    ).toBe(false)
   })
 
   it('drops provider identities that do not match the source provider', () => {

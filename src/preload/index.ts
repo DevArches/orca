@@ -2055,6 +2055,55 @@ const api = {
     }): Promise<JiraProjectStatusOrder> => ipcRenderer.invoke('jira:getProjectStatusOrder', args)
   },
 
+  katana: {
+    connect: (args: {
+      baseUrl: string
+      token: string
+      label?: string
+    }): Promise<{ ok: true; account: unknown } | { ok: false; error: string }> =>
+      ipcRenderer.invoke('katana:connect', args),
+
+    disconnect: (args?: { accountId?: string }): Promise<void> =>
+      ipcRenderer.invoke('katana:disconnect', args),
+
+    selectAccount: (args: { accountId: string }): Promise<unknown> =>
+      ipcRenderer.invoke('katana:selectAccount', args),
+
+    status: (): Promise<unknown> => ipcRenderer.invoke('katana:status'),
+
+    readStatus: (): Promise<unknown> => ipcRenderer.invoke('katana:readStatus'),
+
+    testConnection: (args?: {
+      accountId?: string
+    }): Promise<{ ok: true; account: unknown } | { ok: false; error: string }> =>
+      ipcRenderer.invoke('katana:testConnection', args),
+
+    listProjects: (args?: { accountId?: string }): Promise<unknown[]> =>
+      ipcRenderer.invoke('katana:listProjects', args),
+
+    listWorkStatuses: (args: {
+      projectPublicId: string
+      entityType: 'feature' | 'ticket'
+      accountId?: string
+    }): Promise<unknown[]> => ipcRenderer.invoke('katana:listWorkStatuses', args),
+
+    listWorkEntities: (args: {
+      projectPublicId: string
+      type?: 'todo' | 'question' | 'feature' | 'ticket'
+      fieldKey?: string
+      fieldValue?: string
+      limit?: number
+      cursor?: string
+      accountId?: string
+    }): Promise<unknown> => ipcRenderer.invoke('katana:listWorkEntities', args),
+
+    getWorkEntity: (args: {
+      publicId: string
+      projectPublicId?: string
+      accountId?: string
+    }): Promise<unknown> => ipcRenderer.invoke('katana:getWorkEntity', args)
+  },
+
   starNag: {
     onShow: (
       callback: (payload?: { mode?: 'gh' | 'web'; surface?: 'card' | 'toast' }) => void

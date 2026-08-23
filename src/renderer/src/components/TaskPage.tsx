@@ -421,7 +421,13 @@ import {
 } from './jira-issue-sorter'
 import { TaskPageJiraSortControls } from './task-page-jira-sort-controls'
 import { bindTaskPageJiraItemSourceContext } from './task-page-jira-item-source-context'
+import { KatanaWorkItemList } from './KatanaWorkItemList'
+import { bindTaskPageKatanaItemSourceContext } from './task-page-katana-item-source-context'
+import { getKatanaItemUrl, getKatanaItemWorkspaceSeed } from './task-page-katana-item-link'
+import type { KatanaProject, KatanaWorkEntitySummary } from '../../../shared/katana-types'
+import { katanaListProjects, katanaListWorkEntities } from '@/runtime/runtime-katana-client'
 import {
+  isAccountBackedTaskProvider,
   normalizeVisibleTaskProviders,
   restoreAvailableDefaultTaskProvider,
   resolveVisibleTaskProvider
@@ -3037,6 +3043,9 @@ export default function TaskPage(): React.JSX.Element {
   const searchJiraIssues = useAppStore((s) => s.searchJiraIssues)
   const listJiraIssues = useAppStore((s) => s.listJiraIssues)
   const checkJiraConnection = useAppStore((s) => s.checkJiraConnection)
+  const katanaStatus = useAppStore((s) => s.katanaStatus)
+  const katanaStatusChecked = useAppStore((s) => s.katanaStatusChecked)
+  const checkKatanaConnection = useAppStore((s) => s.checkKatanaConnection)
   const providerRuntimeContextKey = getProviderRuntimeContextKey(settings)
   const providerRuntimeContextKeyRef = useRef(providerRuntimeContextKey)
   providerRuntimeContextKeyRef.current = providerRuntimeContextKey
@@ -3371,6 +3380,13 @@ export default function TaskPage(): React.JSX.Element {
     () => getSettingsFocusedExecutionHostId(settings),
     [settings]
   )
+  const activeKatanaAccount = useMemo(
+    () =>
+      katanaStatus.accounts.find((account) => account.id === katanaStatus.activeAccountId) ??
+      katanaStatus.accounts[0] ??
+      null,
+    [katanaStatus]
+  )
   const fallbackTaskSourceProjectId = useMemo(() => {
     const firstRepoContext = selectedRepos
       .map((repo) => getTaskPageRepoSourceContext(repo, 'github'))
@@ -3434,8 +3450,23 @@ export default function TaskPage(): React.JSX.Element {
   const jiraTaskSourceScopeKey = jiraTaskSourceContext
     ? getTaskSourceCacheScope(jiraTaskSourceContext)
     : providerRuntimeContextKey
+  const katanaTaskSourceContext = useMemo(
+    () =>
+      normalizeTaskSourceContext({
+        provider: 'katana',
+        projectId: fallbackTaskSourceProjectId,
+        hostId: accountBackedTaskSourceHostId,
+        providerIdentity: {
+          provider: 'katana',
+          accountId: katanaStatus.activeAccountId,
+          baseUrl: activeKatanaAccount?.baseUrl ?? null
+        },
+        accountLabel: activeKatanaAccount?.label ?? activeKatanaAccount?.baseUrl ?? null
+      }),
+    [accountBackedTaskSourceHostId, activeKatanaAccount, fallbackTaskSourceProjectId, katanaStatus]
+  )
   const accountBackedTaskSourceHostAvailability = useMemo<TaskSourceHostAvailability[]>(() => {
-    if (taskSource !== 'linear' && taskSource !== 'jira') {
+    if (!isAccountBackedTaskProvider(taskSource)) {
       return []
     }
     const host = hostRegistryById.get(accountBackedTaskSourceHostId)
@@ -3528,10 +3559,9 @@ export default function TaskPage(): React.JSX.Element {
       provider: taskSource,
       providerLabel,
       repoContexts: taskSourceRepoContexts,
-      hostAvailability:
-        taskSource === 'linear' || taskSource === 'jira'
-          ? accountBackedTaskSourceHostAvailability
-          : taskSourceHostAvailability,
+      hostAvailability: isAccountBackedTaskProvider(taskSource)
+        ? accountBackedTaskSourceHostAvailability
+        : taskSourceHostAvailability,
       accountHostId: accountBackedTaskSourceHostId,
       hostLabelById,
       selectedRepoCount: selectedRepos.length,
@@ -3556,14 +3586,12 @@ export default function TaskPage(): React.JSX.Element {
       sourceOptions.find((source) => source.id === taskSource)?.label ?? taskSource
     return getTaskSourceAvailabilityNotice({
       providerLabel,
-      sourceCount:
-        taskSource === 'linear' || taskSource === 'jira'
-          ? 1
-          : Math.max(1, taskSourceRepoContexts.length),
-      hostAvailability:
-        taskSource === 'linear' || taskSource === 'jira'
-          ? accountBackedTaskSourceHostAvailability
-          : taskSourceHostAvailability,
+      sourceCount: isAccountBackedTaskProvider(taskSource)
+        ? 1
+        : Math.max(1, taskSourceRepoContexts.length),
+      hostAvailability: isAccountBackedTaskProvider(taskSource)
+        ? accountBackedTaskSourceHostAvailability
+        : taskSourceHostAvailability,
       hostLabelById
     })
   }, [
@@ -4592,6 +4620,11 @@ export default function TaskPage(): React.JSX.Element {
   )
 
   // Jira tab state
+  const [katanaProjects, setKatanaProjects] = useState<KatanaProject[]>([])
+  const [selectedKatanaProjectId, setSelectedKatanaProjectId] = useState('')
+  const [katanaItems, setKatanaItems] = useState<KatanaWorkEntitySummary[]>([])
+  const [katanaLoading, setKatanaLoading] = useState(false)
+  const [katanaError, setKatanaError] = useState<string | null>(null)
   const [jiraIssues, setJiraIssues] = useState<JiraIssue[]>([])
   const [jiraLoading, setJiraLoading] = useState(false)
   const [jiraError, setJiraError] = useState<TaskPageJiraLoadError | null>(null)
@@ -8851,11 +8884,142 @@ export default function TaskPage(): React.JSX.Element {
     [openComposerForJiraItem]
   )
 
+  useEffect(() => {
+    if (taskSource === 'katana' && !katanaStatusChecked) {
+      void checkKatanaConnection()
+    }
+  }, [checkKatanaConnection, katanaStatusChecked, taskSource])
+
+  useEffect(() => {
+    if (taskSource !== 'katana' || !katanaStatus.connected) {
+      return
+    }
+    let cancelled = false
+    void katanaListProjects(katanaTaskSourceContext ?? settings)
+      .then((projects) => {
+        if (cancelled) {
+          return
+        }
+        setKatanaProjects(projects)
+        // Keep the current pick when it survives a refresh; a silent jump to another
+        // project would retarget every row the user is looking at.
+        setSelectedKatanaProjectId((current) =>
+          projects.some((project) => project.publicId === current)
+            ? current
+            : (projects[0]?.publicId ?? '')
+        )
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setKatanaError(error instanceof Error ? error.message : String(error))
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [katanaStatus, katanaTaskSourceContext, settings, taskSource])
+
+  useEffect(() => {
+    if (taskSource !== 'katana' || !katanaStatus.connected || !selectedKatanaProjectId) {
+      return
+    }
+    let cancelled = false
+    setKatanaLoading(true)
+    setKatanaError(null)
+    void katanaListWorkEntities(katanaTaskSourceContext ?? settings, {
+      projectPublicId: selectedKatanaProjectId,
+      limit: 200
+    })
+      .then((page) => {
+        if (!cancelled) {
+          setKatanaItems(page.items)
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          // Surface the reason: an empty list and a broken query must never look alike.
+          setKatanaError(error instanceof Error ? error.message : String(error))
+          setKatanaItems([])
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setKatanaLoading(false)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [katanaStatus, katanaTaskSourceContext, selectedKatanaProjectId, settings, taskSource])
+
+  const openComposerForKatanaItem = useCallback(
+    (item: KatanaWorkEntitySummary): void => {
+      const taskSourceContext = bindTaskPageKatanaItemSourceContext({
+        item,
+        projectPublicId: selectedKatanaProjectId,
+        accounts: katanaStatus.accounts,
+        accountId: activeKatanaAccount?.id ?? null,
+        sourceContext: katanaTaskSourceContext
+      })
+      if (!taskSourceContext) {
+        // Why: an unlinked workspace can never read its own item back — refuse rather than create one.
+        toast.error(
+          translate(
+            'components.TaskPage.katanaLinkSourceUnavailable',
+            'Couldn’t link this Katana item. Reconnect Katana or pick the matching account, then try again.'
+          )
+        )
+        return
+      }
+      const itemUrl = getKatanaItemUrl(
+        activeKatanaAccount?.baseUrl ?? null,
+        selectedKatanaProjectId,
+        item
+      )
+      if (!itemUrl) {
+        toast.error(
+          translate(
+            'components.TaskPage.katanaLinkUrlUnavailable',
+            'Couldn’t build a link for this Katana item. Reconnect the account and try again.'
+          )
+        )
+        return
+      }
+      const linkedWorkItem: LinkedWorkItemSummary = {
+        type: 'issue',
+        provider: 'katana',
+        // Katana has no repo-scoped issue number; 0 is the sentinel Linear and Jira
+        // use so the composer seeds the prompt from the URL template instead.
+        number: 0,
+        title: `${item.publicId} ${item.title}`,
+        url: itemUrl,
+        katanaIdentifier: item.publicId
+      }
+      openModal('new-workspace-composer', {
+        linkedWorkItem,
+        taskSourceContext,
+        prefilledName: getKatanaItemWorkspaceSeed(item),
+        telemetrySource: 'sidebar'
+      })
+    },
+    [activeKatanaAccount, katanaStatus, katanaTaskSourceContext, openModal, selectedKatanaProjectId]
+  )
+
+  const handleUseKatanaItem = useCallback(
+    (item: KatanaWorkEntitySummary): void => {
+      useAppStore.getState().recordFeatureInteraction('katana-tasks')
+      openComposerForKatanaItem(item)
+    },
+    [openComposerForKatanaItem]
+  )
+
   const taskPageListChromeHidden = shouldHideTaskPageListChrome({
     taskSource,
     hasGitHubDetail: Boolean(dialogWorkItem),
     hasGitLabDetail: Boolean(gitlabDialogItem),
     hasJiraDetail: Boolean(selectedJiraIssue),
+    // Katana has no detail view yet; the list is always the active surface.
+    hasKatanaDetail: false,
     hasLinearIssueDetail: Boolean(selectedLinearIssue),
     hasLinearProjectContext: Boolean(selectedLinearProject),
     hasLinearViewContext: Boolean(selectedLinearCustomView)
@@ -10863,6 +11027,18 @@ export default function TaskPage(): React.JSX.Element {
                 </div>
               </div>
             </div>
+          ) : taskSource === 'katana' ? (
+            <KatanaWorkItemList
+              items={katanaItems}
+              projects={katanaProjects}
+              selectedProjectId={selectedKatanaProjectId}
+              onSelectProject={setSelectedKatanaProjectId}
+              loading={katanaLoading}
+              error={katanaError}
+              connected={katanaStatus.connected}
+              checked={katanaStatusChecked}
+              onStartWorkspace={handleUseKatanaItem}
+            />
           ) : taskSource === 'jira' ? (
             !jiraStatusReady ? (
               <div className="mt-4 flex items-center justify-center py-14">

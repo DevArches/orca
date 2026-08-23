@@ -105,7 +105,7 @@ export function createSettings(overrides: TestSettingsOverrides = {}): GlobalSet
     skipCodexRateLimitResetConfirm: false,
     defaultTaskViewPreset: 'all',
     defaultTaskSource: 'github',
-    visibleTaskProviders: ['github', 'gitlab', 'linear', 'jira'],
+    visibleTaskProviders: ['github', 'gitlab', 'linear', 'jira', 'katana'],
     visibleTaskProvidersDefaultedForJira: true,
     defaultRepoSelection: null,
     defaultLinearTeamSelection: null,

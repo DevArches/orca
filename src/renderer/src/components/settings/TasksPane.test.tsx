@@ -16,12 +16,14 @@ const mocks = vi.hoisted(() => ({
   refreshPreflightStatus: vi.fn(),
   checkLinearConnection: vi.fn(),
   checkJiraConnection: vi.fn(),
+  checkKatanaConnection: vi.fn(),
   linearSetupProps: [] as {
     connected: boolean
     checking: boolean
     onOpenIntegrations: () => void
   }[],
-  jiraSetupProps: [] as { onOpenIntegrations: () => void }[]
+  jiraSetupProps: [] as { onOpenIntegrations: () => void }[],
+  katanaSetupProps: [] as { onOpenIntegrations: () => void }[]
 }))
 
 vi.mock('./use-task-source-provider-readiness', () => ({
@@ -65,6 +67,10 @@ vi.mock('./TaskSourceSimpleSetup', () => ({
   JiraSetupSteps: (props: { onOpenIntegrations: () => void }) => {
     mocks.jiraSetupProps.push(props)
     return <div data-testid="jira-setup">Jira setup</div>
+  },
+  KatanaSetupSteps: (props: { onOpenIntegrations: () => void }) => {
+    mocks.katanaSetupProps.push(props)
+    return <div data-testid="katana-setup">Katana setup</div>
   }
 }))
 
@@ -76,6 +82,7 @@ vi.mock('@/store', () => ({
       refreshPreflightStatus: () => void
       checkLinearConnection: () => void
       checkJiraConnection: () => void
+      checkKatanaConnection: () => void
       settingsSearchQuery: string
     }) => unknown
   ) =>
@@ -85,6 +92,7 @@ vi.mock('@/store', () => ({
       refreshPreflightStatus: mocks.refreshPreflightStatus,
       checkLinearConnection: mocks.checkLinearConnection,
       checkJiraConnection: mocks.checkJiraConnection,
+      checkKatanaConnection: mocks.checkKatanaConnection,
       settingsSearchQuery: ''
     })
 }))
@@ -124,6 +132,7 @@ describe('TasksPane', () => {
   beforeEach(() => {
     mocks.linearSetupProps = []
     mocks.jiraSetupProps = []
+    mocks.katanaSetupProps = []
     mocks.openSettingsPage.mockClear()
     mocks.openSettingsTarget.mockClear()
     mocks.readiness = {
@@ -137,7 +146,8 @@ describe('TasksPane', () => {
         skillChecking: false,
         visible: true
       },
-      jira: { connected: false, checking: false, visible: false }
+      jira: { connected: false, checking: false, visible: false },
+      katana: { connected: false, checking: false, visible: false }
     }
   })
 
@@ -176,6 +186,7 @@ describe('TasksPane', () => {
       visible: true
     }
     mocks.readiness.jira = { connected: false, checking: false, visible: true }
+    mocks.readiness.katana = { connected: false, checking: false, visible: true }
 
     const markup = renderPane()
 
@@ -250,6 +261,28 @@ describe('TasksPane', () => {
       pane: 'integrations',
       repoId: null,
       sectionId: 'integrations-jira'
+    })
+  })
+
+  it('deep-links connected Katana credential management to its integration card', async () => {
+    // Katana must never fall through to the code-host body, which tells the
+    // user to install a CLI that does not exist for it.
+    mocks.readiness.katana = { connected: true, checking: false, visible: true }
+    await renderInteractivePane()
+    const expandKatana = Array.from(container?.querySelectorAll('button') ?? []).find(
+      (button) => button.getAttribute('aria-label') === 'Show Katana setup steps'
+    )
+
+    await act(async () => {
+      expandKatana?.click()
+    })
+    expect(container?.querySelector('[data-testid="katana-setup"]')).not.toBeNull()
+    mocks.katanaSetupProps.at(-1)?.onOpenIntegrations()
+
+    expect(mocks.openSettingsTarget).toHaveBeenCalledWith({
+      pane: 'integrations',
+      repoId: null,
+      sectionId: 'integrations-katana'
     })
   })
 

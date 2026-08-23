@@ -287,6 +287,12 @@ import type {
   LinearIssueUpdate
 } from '../../shared/issue-mutation-types'
 import type {
+  KatanaAccountSelection,
+  KatanaConnectArgs,
+  KatanaStatusEntityType,
+  KatanaWorkEntityQuery
+} from '../../shared/katana-types'
+import type {
   JiraConnectArgs,
   JiraCreateIssueArgs,
   JiraIssueFilter,
@@ -940,6 +946,17 @@ import {
   listTeams as listLinearTeams,
   listTeamsOrThrow as listLinearTeamsOrThrow
 } from '../linear/teams'
+import {
+  connect as connectKatana,
+  disconnect as disconnectKatana,
+  getStatus as getKatanaStatus,
+  getWorkEntity as getKatanaWorkEntity,
+  listProjects as listKatanaProjects,
+  listWorkEntities as listKatanaWorkEntities,
+  listWorkStatuses as listKatanaWorkStatuses,
+  selectAccount as selectKatanaAccount,
+  testConnection as testKatanaConnection
+} from '../katana/katana-connection'
 import {
   connect as connectJira,
   disconnect as disconnectJira,
@@ -38092,6 +38109,56 @@ export class OrcaRuntimeService {
     siteId?: string
   ): ReturnType<typeof getJiraProjectStatusOrder> {
     return getJiraProjectStatusOrder(projectKey, siteId)
+  }
+
+  // ── Katana integration ──
+
+  katanaConnect(args: KatanaConnectArgs): ReturnType<typeof connectKatana> {
+    return connectKatana(args)
+  }
+
+  katanaDisconnect(accountId?: string): { ok: true } {
+    disconnectKatana(accountId)
+    return { ok: true }
+  }
+
+  katanaSelectAccount(accountId: KatanaAccountSelection): ReturnType<typeof getKatanaStatus> {
+    return selectKatanaAccount(accountId)
+  }
+
+  katanaStatus(): ReturnType<typeof getKatanaStatus> {
+    return getKatanaStatus()
+  }
+
+  katanaTestConnection(accountId?: string): ReturnType<typeof testKatanaConnection> {
+    return testKatanaConnection(accountId)
+  }
+
+  katanaListProjects(accountId?: KatanaAccountSelection): ReturnType<typeof listKatanaProjects> {
+    return listKatanaProjects(accountId)
+  }
+
+  katanaListWorkStatuses(
+    projectPublicId: string,
+    entityType: KatanaStatusEntityType,
+    accountId?: string
+  ): ReturnType<typeof listKatanaWorkStatuses> {
+    return listKatanaWorkStatuses(projectPublicId, entityType, accountId)
+  }
+
+  katanaListWorkEntities(
+    query: KatanaWorkEntityQuery,
+    accountId?: string
+  ): ReturnType<typeof listKatanaWorkEntities> {
+    return listKatanaWorkEntities(query, accountId)
+  }
+
+  katanaGetWorkEntity(
+    publicId: string,
+    projectPublicId?: string,
+    accountId?: string
+  ): ReturnType<typeof getKatanaWorkEntity> {
+    return getKatanaWorkEntity(publicId, projectPublicId, accountId)
   }
 
   // ── Browser automation ──

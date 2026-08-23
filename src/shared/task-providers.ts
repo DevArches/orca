@@ -1,6 +1,17 @@
-export type TaskProvider = 'github' | 'gitlab' | 'linear' | 'jira'
+export type TaskProvider = 'github' | 'gitlab' | 'linear' | 'jira' | 'katana'
 
-export const TASK_PROVIDERS: readonly TaskProvider[] = ['github', 'gitlab', 'linear', 'jira']
+export const TASK_PROVIDERS: readonly TaskProvider[] = [
+  'github',
+  'gitlab',
+  'linear',
+  'jira',
+  'katana'
+]
+
+/** Providers whose items come from an account, not from the repo's own forge. */
+export function isAccountBackedTaskProvider(provider: TaskProvider): boolean {
+  return provider === 'linear' || provider === 'jira' || provider === 'katana'
+}
 
 const TASK_PROVIDER_SET = new Set<TaskProvider>(TASK_PROVIDERS)
 
@@ -103,6 +114,11 @@ function isTaskProviderAvailable(
   // Why: Jira can be connected from the Tasks surface itself, so hiding it
   // when disconnected would remove the entry point for first-time setup.
   if (provider === 'jira') {
+    return true
+  }
+  // Katana connects from the Tasks surface too; the trailing return below is
+  // Linear's gate, so a provider that falls through here inherits it.
+  if (provider === 'katana') {
     return true
   }
   return availability.linearConnected
