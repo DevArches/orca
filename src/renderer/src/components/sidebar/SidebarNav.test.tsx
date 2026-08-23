@@ -488,7 +488,16 @@ describe('SidebarNav', () => {
   })
 
   it('keeps unavailable Tasks context-menu-capable while left click remains inert', async () => {
-    setSidebarState({ repos: [folderRepo()] })
+    // Only repo-backed providers visible: with no git repo there is genuinely nothing
+    // to browse. Account-backed providers would make Tasks reachable (see below).
+    setSidebarState({
+      repos: [folderRepo()],
+      settings: {
+        ...getDefaultSettings('/tmp'),
+        visibleTaskProviders: ['github', 'gitlab'],
+        defaultTaskSource: 'github'
+      }
+    })
     const container = await renderSidebarNav()
 
     const tasksButton = getButtonByText(container, 'Tasks')
@@ -505,6 +514,25 @@ describe('SidebarNav', () => {
     await clickButton(getHideButton(tasksMenu as HTMLElement))
 
     expect(mocks.updateSettings).toHaveBeenCalledWith({ showTasksButton: false })
+  })
+
+  // Linear is deliberately not used here: it is connection-gated, so a disconnected
+  // Linear is filtered out of the visible set and falls back to github.
+  it('lets an account-backed provider open Tasks without any git repo', async () => {
+    setSidebarState({
+      repos: [folderRepo()],
+      settings: {
+        ...getDefaultSettings('/tmp'),
+        visibleTaskProviders: ['katana'],
+        defaultTaskSource: 'katana'
+      }
+    })
+    const container = await renderSidebarNav()
+
+    const tasksButton = getButtonByText(container, 'Tasks')
+    expect(tasksButton.getAttribute('aria-disabled')).toBe('false')
+    await clickButton(tasksButton)
+    expect(mocks.openTaskPage).toHaveBeenCalled()
   })
 
   it('shows the setup guide entry only after readiness, before completion, and before explicit hide', () => {

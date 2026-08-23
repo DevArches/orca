@@ -107,7 +107,11 @@ describe('getKatanaItemCategory', () => {
   })
 
   it('ignores a category value outside the known four', () => {
-    const stale = buildKatanaStatusCategories([status({ key: 'weird', category: 'legacy' })])
+    // A project still on a pre-pipeline category set; not representable in the type,
+    // but it is what an older Katana server actually returns.
+    const stale = buildKatanaStatusCategories([
+      { ...status({ key: 'weird' }), category: 'legacy' } as unknown as KatanaWorkStatus
+    ])
     expect(stale.weird).toBeUndefined()
     expect(getKatanaItemCategory(item({ status: 'weird' }), stale)).toBe('prequest')
   })

@@ -18,6 +18,7 @@ import { translate } from '@/i18n/i18n'
 import { isGitRepoKind } from '../../../../shared/repo-kind'
 import { getTaskPresetQuery } from '../../../../shared/task-preset-query'
 import {
+  isAccountBackedTaskProvider,
   normalizeVisibleTaskProviders,
   restoreAvailableDefaultTaskProvider,
   resolveVisibleTaskProvider
@@ -74,7 +75,6 @@ export function SidebarTaskNavButton(): React.JSX.Element | null {
   const activeView = useAppStore((s) => s.activeView)
   const repos = useAppStore((s) => s.repos)
   const repoMap = useRepoMap()
-  const canBrowseTasks = repos.some((repo) => isGitRepoKind(repo))
   const showTasksButton = useAppStore((s) => s.settings?.showTasksButton !== false)
   const rawVisibleTaskProviders = useAppStore((s) => s.settings?.visibleTaskProviders)
   const defaultTaskSource = useAppStore((s) => s.settings?.defaultTaskSource ?? 'github')
@@ -114,6 +114,12 @@ export function SidebarTaskNavButton(): React.JSX.Element | null {
       preflightStatus?.glab?.installed
     ]
   )
+  // Why: account-backed providers (Linear/Jira/Katana) list items that never come from a
+  // repo, so gating Tasks on having one locks the user out of the only source they have.
+  const canBrowseTasks =
+    repos.some((repo) => isGitRepoKind(repo)) ||
+    visibleTaskProviders.some(isAccountBackedTaskProvider)
+
   const resolvedDefaultTaskSource = React.useMemo(
     () => resolveVisibleTaskProvider(defaultTaskSource, visibleTaskProviders),
     [defaultTaskSource, visibleTaskProviders]
