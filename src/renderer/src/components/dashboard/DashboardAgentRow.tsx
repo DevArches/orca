@@ -262,6 +262,7 @@ const DashboardAgentRow = React.memo(function DashboardAgentRow({
             <AgentIcon agent={agentTypeToIconAgent(agent.agentType)} size={14} />
           </span>
         )}
+        {claudeContext && <ClaudeContextMeter usage={claudeContext} />}
         {/* Why: interpolate-size:allow-keywords is the only way to animate height to/from auto without measuring in JS; falls back to an instant swap where unsupported. */}
         <span
           className={cn(
@@ -284,7 +285,6 @@ const DashboardAgentRow = React.memo(function DashboardAgentRow({
             {model}
           </span>
         )}
-        {claudeContext && <ClaudeContextMeter usage={claudeContext} />}
         {/* Why: "+N" badge shows the hidden child count when collapsed; redundant once children are expanded below. */}
         {hasChildDisclosure && !childAgentsExpanded && (
           <span

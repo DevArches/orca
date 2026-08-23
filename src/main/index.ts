@@ -2599,7 +2599,7 @@ void app.whenReady().then(async () => {
   agentHookServer.setClaudeStatusLineListener((event) => {
     rateLimits?.ingestLiveClaudeRateLimits(event)
   })
-  // Why: same post carries a per-pane context reading; the sidebar renders it beside the model chip.
+  // Why: same post carries a per-pane context reading; the sidebar renders it on the agent row.
   agentHookServer.setClaudeContextWindowListener((event) => {
     if (mainWindow?.isDestroyed()) {
       return

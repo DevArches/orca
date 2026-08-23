@@ -199,6 +199,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
           <AgentIcon agent={agentTypeToIconAgent(agent.agentType)} size={13} />
         </span>
       )}
+      {claudeContext && <ClaudeContextMeter usage={claudeContext} />}
       <span className="min-w-0 flex-1 truncate">
         {/* Why: the selected-row fill is strong enough to wash out the dimmed
             prompt/secondary text, so lift both toward full foreground when focused. */}
@@ -233,7 +234,6 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
           +{childAgentCount}
         </span>
       )}
-      {claudeContext && <ClaudeContextMeter usage={claudeContext} />}
       {cacheTimer && <CacheTimer startedAt={cacheTimer.startedAt} ttlMs={cacheTimer.ttlMs} />}
       {shortTime && (
         <span
