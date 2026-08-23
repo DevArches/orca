@@ -1675,6 +1675,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
             retiredPaneKeySet
           ),
           cacheTimerByKey: removePaneKeys(s.cacheTimerByKey, retiredPaneKeySet),
+          claudeContextByPaneKey: removePaneKeys(s.claudeContextByPaneKey, retiredPaneKeySet),
           retentionSuppressedPaneKeys: nextRetentionSuppressedPaneKeys,
           recentlyRetiredAgentStatusPaneKeys: boundRecentlyRetiredAgentStatusPaneKeys(
             s.recentlyRetiredAgentStatusPaneKeys,
@@ -1794,6 +1795,7 @@ export const createAgentStatusSlice: StateCreator<AppState, [], [], AgentStatusS
         unreadAgentCompletionPanes: movePaneKeyedRecord(s.unreadAgentCompletionPanes, from, to),
         lastTerminalInputAtByPaneKey: movePaneKeyedRecord(s.lastTerminalInputAtByPaneKey, from, to),
         cacheTimerByKey: movePaneKeyedRecord(s.cacheTimerByKey, from, to),
+        claudeContextByPaneKey: movePaneKeyedRecord(s.claudeContextByPaneKey, from, to),
         retentionSuppressedPaneKeys: movePaneKeyedRecord(s.retentionSuppressedPaneKeys, from, to)
       }))
       if (typeof window !== 'undefined') {

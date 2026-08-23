@@ -87,6 +87,7 @@ vi.mock('@/store', () => ({
       agentActivityDisplayMode: mockAgentActivityDisplayMode,
       acknowledgedAgentsByPaneKey: {},
       cacheTimerByKey: mockCacheTimerByKey,
+      claudeContextByPaneKey: {},
       dropAgentStatus: vi.fn(),
       dismissRetainedAgent: vi.fn(),
       acknowledgeAgents: vi.fn(),

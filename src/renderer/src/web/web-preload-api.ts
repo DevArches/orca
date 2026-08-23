@@ -934,6 +934,10 @@ function createWebPreloadApi(): Partial<PreloadApi> {
     gitBash: {
       isAvailable: () => callRuntimeResult<boolean>('host.gitBash.isAvailable').catch(() => false)
     },
+    claudeContextWindow: {
+      // Why: the managed statusline posts to the host-local hook server, which the web client never sees.
+      onSet: () => noopUnsubscribe
+    },
     agentStatus: {
       onSet: () => noopUnsubscribe,
       onClear: () => noopUnsubscribe,

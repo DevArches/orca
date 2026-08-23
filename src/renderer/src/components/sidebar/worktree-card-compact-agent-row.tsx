@@ -12,6 +12,7 @@ import { formatAgentToolPreview } from '@/lib/agent-row-tool-preview'
 import { useAgentRowConversationName } from '@/components/dashboard/use-agent-row-conversation-name'
 import { lastEnteredDoneAt } from '@/components/dashboard/agent-finished-timestamp'
 import CacheTimer, { usePromptCacheCountdownForPane } from './CacheTimer'
+import ClaudeContextMeter, { useClaudeContextForPane } from './ClaudeContextMeter'
 
 function formatShortTimeAgo(ts: number, now: number): string {
   const delta = now - ts
@@ -122,6 +123,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
   const model = agent.entry.model?.trim() ?? ''
   const shortTime = getCompactAgentTime(agent, now)
   const cacheTimer = usePromptCacheCountdownForPane(agent.paneKey, cacheTimerActive)
+  const claudeContext = useClaudeContextForPane(agent.paneKey)
 
   const handleActivate = useCallback(
     (e: React.MouseEvent) => {
@@ -231,6 +233,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
           +{childAgentCount}
         </span>
       )}
+      {claudeContext && <ClaudeContextMeter usage={claudeContext} />}
       {cacheTimer && <CacheTimer startedAt={cacheTimer.startedAt} ttlMs={cacheTimer.ttlMs} />}
       {shortTime && (
         <span

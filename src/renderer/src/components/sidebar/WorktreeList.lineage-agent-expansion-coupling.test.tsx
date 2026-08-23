@@ -370,7 +370,8 @@ function setAgentLineageState(options: {
     dismissRetainedAgent: vi.fn(),
     sendPromptToSidebarAgentTarget: vi.fn(),
     tabsByWorktree: { parent: [makeParentTab()] },
-    agentStatusByPaneKey
+    agentStatusByPaneKey,
+    claudeContextByPaneKey: {}
   }
 }
 

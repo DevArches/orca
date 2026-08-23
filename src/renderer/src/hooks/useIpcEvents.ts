@@ -3730,6 +3730,14 @@ export function useIpcEvents(): void {
         enqueueLiveAgentStatus(data)
       })
     )
+    // Why: optional like the sibling agent-status subscriptions — the web preload and partial
+    // test stubs don't carry every IPC subsystem, and a missing one must not kill the whole hook.
+    const unsubscribeClaudeContextWindow = window.api.claudeContextWindow?.onSet((usage) => {
+      useAppStore.getState().setClaudeContextWindow(usage)
+    })
+    if (unsubscribeClaudeContextWindow) {
+      unsubs.push(unsubscribeClaudeContextWindow)
+    }
     const unsubscribeAgentStatusClear = window.api.agentStatus.onClear?.(
       (data: AgentStatusClearIpcPayload) => {
         if (typeof data !== 'object' || data === null) {

@@ -97,6 +97,7 @@ vi.mock('@/store', () => ({
       agentSendPopoverTargetMode: null,
       agentStatusByPaneKey: {},
       agentStatusEpoch: 0,
+      claudeContextByPaneKey: {},
       tabsByWorktree: {},
       terminalLayoutsByTabId: {},
       ptyIdsByTabId: {},

@@ -69,6 +69,7 @@ function buildMockStoreState(): Record<string, unknown> {
     agentActivityDisplayMode: mockAgentActivityDisplayMode,
     acknowledgedAgentsByPaneKey: {},
     cacheTimerByKey: {},
+    claudeContextByPaneKey: {},
     dropAgentStatus: vi.fn(),
     dismissRetainedAgent: vi.fn(),
     acknowledgeAgents: vi.fn(),

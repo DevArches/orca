@@ -236,6 +236,7 @@ import type {
   AgentStatusIpcPayload,
   MigrationUnsupportedPtyEntry
 } from '../shared/agent-status-types'
+import type { ClaudeContextWindowUsage } from '../shared/claude-statusline-context-window'
 import type { AgentInterruptInferenceRequest } from '../shared/agent-interrupt-intent'
 import type { AgentQuestionAnsweredInferenceRequest } from '../shared/agent-question-answered-intent'
 import type { TerminalSideEffectBatch } from '../shared/terminal-side-effect-facts'
@@ -5019,6 +5020,16 @@ const api = {
       const listener = () => callback()
       ipcRenderer.on('mobile:unpairedDeviceAuthFailure', listener)
       return () => ipcRenderer.removeListener('mobile:unpairedDeviceAuthFailure', listener)
+    }
+  },
+
+  claudeContextWindow: {
+    /** Live per-pane context-window readings forwarded from the managed Claude statusline. */
+    onSet: (callback: (data: ClaudeContextWindowUsage) => void): (() => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, data: ClaudeContextWindowUsage) =>
+        callback(data)
+      ipcRenderer.on('claudeContextWindow:set', listener)
+      return () => ipcRenderer.removeListener('claudeContextWindow:set', listener)
     }
   },
 

@@ -64,6 +64,10 @@ import {
   type ClaudeStatusLineRateLimits
 } from '../../shared/claude-statusline-rate-limits'
 import {
+  parseClaudeStatusLineContextWindow,
+  type ClaudeContextWindowUsage
+} from '../../shared/claude-statusline-context-window'
+import {
   AGENT_STATUS_STALE_AFTER_MS,
   type AgentStatusClearIpcPayload,
   type AgentStatusIpcPayload,
@@ -698,6 +702,7 @@ export class AgentHookServer {
   private env = 'production'
   private onAgentStatus: ((payload: EnrichedAgentHookEventPayload) => void) | null = null
   private onClaudeStatusLine: ((event: ClaudeStatusLineRateLimits) => void) | null = null
+  private onClaudeContextWindow: ((event: ClaudeContextWindowUsage) => void) | null = null
   private onPaneStatusCleared: PaneStatusClearListener | null = null
   private paneStatusClearListeners = new Set<PaneStatusClearListener>()
   private statusChangeListeners = new Set<StatusChangeListener>()
@@ -782,6 +787,13 @@ export class AgentHookServer {
     listener: ((event: ClaudeStatusLineRateLimits) => void) | null
   ): void {
     this.onClaudeStatusLine = listener
+  }
+
+  // Why: same statusline post, different consumer — context is per-pane UI state, not account usage.
+  setClaudeContextWindowListener(
+    listener: ((event: ClaudeContextWindowUsage) => void) | null
+  ): void {
+    this.onClaudeContextWindow = listener
   }
 
   subscribeStatusChanges(listener: StatusChangeListener): () => void {
@@ -2447,9 +2459,16 @@ export class AgentHookServer {
       try {
         const body = await readRequestBody(req)
         if (pathname === CLAUDE_STATUSLINE_PATHNAME) {
-          const statusLineEvent = parseClaudeStatusLineBody(body)
+          // Why: a detached shell keeps posting its immutable physical pane key, so the context
+          // reading must be attributed to the pane that currently owns it (hook-payload parity).
+          const statusLineBody = this.normalizeHookBodyPaneKeyAlias(body)
+          const statusLineEvent = parseClaudeStatusLineBody(statusLineBody)
           if (statusLineEvent) {
             this.onClaudeStatusLine?.(statusLineEvent)
+          }
+          const contextWindowEvent = parseClaudeStatusLineContextWindow(statusLineBody)
+          if (contextWindowEvent) {
+            this.onClaudeContextWindow?.(contextWindowEvent)
           }
           res.writeHead(204)
           res.end()

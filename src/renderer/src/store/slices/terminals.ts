@@ -4,6 +4,7 @@ import type { AppState } from '../types'
 import type { WorkspaceKey } from '../../../../shared/folder-workspace-types'
 import type { Repo } from '../../../../shared/repo-types'
 import type { Tab } from '../../../../shared/tab-types'
+import type { ClaudeContextWindowUsage } from '../../../../shared/claude-statusline-context-window'
 import type { TerminalLayoutSnapshot, TerminalTab } from '../../../../shared/terminal-tab-types'
 import type { TuiAgent } from '../../../../shared/tui-agent'
 import type { WorkspaceSessionState } from '../../../../shared/workspace-session-state-types'
@@ -794,6 +795,9 @@ export type TerminalSlice = {
   /** `${tabId}:${leafId}` → ms when the prompt-cache countdown started (agent idle); null means no active timer for that pane. */
   cacheTimerByKey: Record<string, number | null>
   setCacheTimerStartedAt: (key: string, ts: number | null) => void
+  /** paneKey → latest context-window reading posted by the managed Claude statusline. */
+  claudeContextByPaneKey: Record<string, ClaudeContextWindowUsage>
+  setClaudeContextWindow: (usage: ClaudeContextWindowUsage) => void
   /** paneKey → wall-clock user input time; hibernation uses it to avoid sleeping a completed agent pane the user turned into a shell. */
   lastTerminalInputAtByPaneKey: Record<string, number>
   recordTerminalInput: (paneKey: string, timestamp?: number) => void
@@ -1095,6 +1099,7 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
   deferredSshReconnectTargets: [],
   deferredSshSessionIdsByTabId: {},
   cacheTimerByKey: {},
+  claudeContextByPaneKey: {},
   lastTerminalInputAtByPaneKey: {},
   recentQuickCommandIdByGroup: {},
 
@@ -1239,6 +1244,23 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
     })
   },
 
+  setClaudeContextWindow: (usage) => {
+    set((s) => {
+      // Why: the statusline reposts an unchanged reading every 15s per pane; skipping equal writes
+      // keeps every row's selector from re-running on a no-op.
+      const previous = s.claudeContextByPaneKey[usage.paneKey]
+      if (
+        previous?.usedPercentage === usage.usedPercentage &&
+        previous.usedTokens === usage.usedTokens &&
+        previous.contextWindowSize === usage.contextWindowSize
+      ) {
+        return s
+      }
+      return {
+        claudeContextByPaneKey: { ...s.claudeContextByPaneKey, [usage.paneKey]: usage }
+      }
+    })
+  },
   setCacheTimerStartedAt: (key, ts) => {
     set((s) => {
       // Why: a real pane write clears any ':seed' sentinel from seedCacheTimersForIdleTabs, avoiding phantom timers when the seed key doesn't match the real pane.

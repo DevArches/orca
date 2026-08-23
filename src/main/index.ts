@@ -2599,6 +2599,14 @@ void app.whenReady().then(async () => {
   agentHookServer.setClaudeStatusLineListener((event) => {
     rateLimits?.ingestLiveClaudeRateLimits(event)
   })
+  // Why: same post carries a per-pane context reading; the sidebar renders it beside the model chip.
+  agentHookServer.setClaudeContextWindowListener((event) => {
+    if (mainWindow?.isDestroyed()) {
+      return
+    }
+    mainWindow?.webContents.send('claudeContextWindow:set', event)
+    getDashboardPopoutWindow()?.webContents.send('claudeContextWindow:set', event)
+  })
   rateLimits.setOpenCodeGoConfigResolver(() => {
     const settings = store!.getSettings()
     return {

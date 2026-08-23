@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AgentHookServer } from './server'
 import type { ClaudeStatusLineRateLimits } from '../../shared/claude-statusline-rate-limits'
+import type { ClaudeContextWindowUsage } from '../../shared/claude-statusline-context-window'
 
 describe('AgentHookServer /statusline/claude', () => {
   let server: AgentHookServer
@@ -73,5 +74,34 @@ describe('AgentHookServer /statusline/claude', () => {
     await expect(post('payload=not-json')).resolves.toMatchObject({ status: 204 })
 
     expect(events).toEqual([])
+  })
+
+  it('forwards the context window to its own listener, independent of rate limits', async () => {
+    const events: ClaudeContextWindowUsage[] = []
+    server.setClaudeContextWindowListener((event) => {
+      events.push(event)
+    })
+
+    const body = new URLSearchParams({
+      paneKey: 'tab-1:leaf-1',
+      payload: JSON.stringify({
+        context_window: {
+          total_input_tokens: 96_000,
+          context_window_size: 200_000,
+          used_percentage: 48
+        }
+      })
+    }).toString()
+
+    await expect(post(body)).resolves.toMatchObject({ status: 204 })
+    // Why: no rate_limits in this payload — an API-key session must still report context.
+    expect(events).toEqual([
+      {
+        paneKey: 'tab-1:leaf-1',
+        usedPercentage: 48,
+        usedTokens: 96_000,
+        contextWindowSize: 200_000
+      }
+    ])
   })
 })

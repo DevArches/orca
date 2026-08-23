@@ -39,6 +39,7 @@ vi.mock('@/store', () => ({
       agentActivityDisplayMode: 'compact',
       acknowledgedAgentsByPaneKey: {},
       cacheTimerByKey: {},
+      claudeContextByPaneKey: {},
       dropAgentStatus: vi.fn(),
       dismissRetainedAgent: vi.fn(),
       agentSendPopoverTargetMode: null,
