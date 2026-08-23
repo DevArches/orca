@@ -24,10 +24,24 @@ function parseArgs(argv) {
   }
 }
 
-/** PIDs running out of this bundle. Overwriting a live .app corrupts the running process. */
+/**
+ * PIDs of the app itself running out of this bundle. Overwriting a live .app corrupts it.
+ *
+ * Why only Contents/MacOS/<exe>, not every process under the bundle: Orca deliberately leaves an
+ * orphaned helper (and a crashpad handler) alive after quit so open terminals survive, so a
+ * bundle-wide match never reaches zero and the install would wait forever. Those orphans are safe
+ * to leave running — the swap below renames the old bundle aside instead of writing over it, so
+ * their already-open inodes stay valid.
+ *
+ * Why no `$` anchor: macOS pgrep -f does not honour one here — an anchored pattern matches nothing
+ * even against an exact full command line. The lowercase MacOS/orca-* helpers don't collide.
+ */
 function pidsRunningFrom(appPath) {
+  const executable = APP_NAME.replace(/\.app$/, '')
   try {
-    return execFileSync('pgrep', ['-f', `^${appPath}/Contents/`], { encoding: 'utf8' })
+    return execFileSync('pgrep', ['-f', `^${appPath}/Contents/MacOS/${executable}`], {
+      encoding: 'utf8'
+    })
       .trim()
       .split('\n')
       .filter(Boolean)
