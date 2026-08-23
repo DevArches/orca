@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  buildKatanaStatusCategories,
   buildKatanaStatusMeta,
+  getKatanaItemCategory,
   getKatanaItemStatusMeta,
-  groupKatanaItemsByType
+  groupKatanaItemsByType,
+  KATANA_CATEGORY_ORDER
 } from './katana-status-presentation'
 import type { KatanaWorkEntitySummary, KatanaWorkStatus } from '../../../shared/katana-types'
 
@@ -73,5 +76,53 @@ describe('groupKatanaItemsByType', () => {
       item({ publicId: 't', type: 'ticket' })
     ])
     expect(sections.map((section) => section.type)).toEqual(['ticket', 'question'])
+  })
+})
+
+describe('getKatanaItemCategory', () => {
+  const categories = buildKatanaStatusCategories([
+    status({ key: 'preparation', category: 'prequest' }),
+    status({ key: 'building', category: 'quest' }),
+    status({ key: 'ready_to_invoice', category: 'reward' }),
+    status({ key: 'paid', category: 'closed' })
+  ])
+
+  it('resolves features and tickets through the project status pool', () => {
+    expect(getKatanaItemCategory(item({ status: 'building' }), categories)).toBe('quest')
+    expect(getKatanaItemCategory(item({ type: 'feature', status: 'paid' }), categories)).toBe(
+      'closed'
+    )
+  })
+
+  it('buckets an unknown or stale status into prequest rather than dropping it', () => {
+    expect(getKatanaItemCategory(item({ status: 'removed_long_ago' }), categories)).toBe('prequest')
+  })
+
+  it('buckets todos and questions by done-ness, since they have no status pool', () => {
+    expect(getKatanaItemCategory(item({ type: 'todo', status: 'open' }), categories)).toBe('quest')
+    expect(getKatanaItemCategory(item({ type: 'todo', status: 'done' }), categories)).toBe('closed')
+    expect(getKatanaItemCategory(item({ type: 'question', status: 'answered' }), categories)).toBe(
+      'closed'
+    )
+  })
+
+  it('ignores a category value outside the known four', () => {
+    const stale = buildKatanaStatusCategories([status({ key: 'weird', category: 'legacy' })])
+    expect(stale.weird).toBeUndefined()
+    expect(getKatanaItemCategory(item({ status: 'weird' }), stale)).toBe('prequest')
+  })
+
+  it('places every item in exactly one tab', () => {
+    const items = [
+      item({ publicId: 'a', status: 'building' }),
+      item({ publicId: 'b', type: 'todo', status: 'done' }),
+      item({ publicId: 'c', status: 'gone' }),
+      item({ publicId: 'd', type: 'question', status: 'open' })
+    ]
+    const counts = KATANA_CATEGORY_ORDER.map(
+      (category) =>
+        items.filter((entry) => getKatanaItemCategory(entry, categories) === category).length
+    )
+    expect(counts.reduce((total, count) => total + count, 0)).toBe(items.length)
   })
 })

@@ -50,11 +50,61 @@ export function getKatanaItemStatusMeta(
   if (known) {
     return known
   }
-  const done = item.status === 'done' || item.status === 'answered' || item.status === 'completed'
   return {
     label: item.status || 'unknown',
-    tone: done ? toneForCategory('reward') : toneForCategory('prequest')
+    tone: toneForCategory(isKatanaBinaryDone(item.status) ? 'reward' : 'prequest')
   }
+}
+
+export type KatanaCategory = 'prequest' | 'quest' | 'reward' | 'closed'
+
+/** Tab order, matching Katana's own project board left to right. */
+export const KATANA_CATEGORY_ORDER: readonly KatanaCategory[] = [
+  'prequest',
+  'quest',
+  'reward',
+  'closed'
+]
+
+export const KATANA_CATEGORY_LABELS: Record<KatanaCategory, string> = {
+  prequest: 'Prequest',
+  quest: 'Quest',
+  reward: 'Reward',
+  closed: 'Closed'
+}
+
+/**
+ * Category for an item, mirroring Katana's board.
+ *
+ * Todos and questions have no status pool, so Katana buckets them by done-ness:
+ * closed once completed/answered, quest otherwise. Features and tickets resolve
+ * through the project's statuses, and an unknown or stale key falls back to
+ * prequest so the item still appears somewhere rather than vanishing from every tab.
+ */
+export function getKatanaItemCategory(
+  item: KatanaWorkEntitySummary,
+  statusCategories: Record<string, KatanaCategory>
+): KatanaCategory {
+  if (item.type === 'todo' || item.type === 'question') {
+    return isKatanaBinaryDone(item.status) ? 'closed' : 'quest'
+  }
+  return statusCategories[item.status] ?? 'prequest'
+}
+
+export function buildKatanaStatusCategories(
+  statuses: readonly KatanaWorkStatus[]
+): Record<string, KatanaCategory> {
+  const categories: Record<string, KatanaCategory> = {}
+  for (const status of statuses) {
+    if (KATANA_CATEGORY_ORDER.includes(status.category as KatanaCategory)) {
+      categories[status.key] = status.category as KatanaCategory
+    }
+  }
+  return categories
+}
+
+function isKatanaBinaryDone(status: string): boolean {
+  return status === 'done' || status === 'answered' || status === 'completed'
 }
 
 export const KATANA_TYPE_ORDER: readonly KatanaWorkEntitySummary['type'][] = [

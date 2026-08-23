@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import { AlertTriangle, ArrowRight, CornerDownRight, LoaderCircle } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -13,8 +13,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
 import {
+  getKatanaItemCategory,
   getKatanaItemStatusMeta,
   groupKatanaItemsByType,
+  KATANA_CATEGORY_LABELS,
+  KATANA_CATEGORY_ORDER,
+  type KatanaCategory,
   type KatanaStatusMeta
 } from './katana-status-presentation'
 import type { KatanaProject, KatanaWorkEntitySummary } from '../../../shared/katana-types'
@@ -31,6 +35,7 @@ type KatanaWorkItemListProps = {
   onStartWorktree: (item: KatanaWorkEntitySummary) => void
   projects: KatanaProject[]
   selectedProjectId: string
+  statusCategories: Record<string, KatanaCategory>
   statusMeta: Record<string, KatanaStatusMeta>
 }
 
@@ -109,11 +114,29 @@ export function KatanaWorkItemList({
   onStartWorktree,
   projects,
   selectedProjectId,
+  statusCategories,
   statusMeta
 }: KatanaWorkItemListProps): React.JSX.Element {
+  // Default to Quest: the work actually in flight. Closed is the tab you opt into.
+  const [category, setCategory] = useState<KatanaCategory>('quest')
+  const countByCategory = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const item of items) {
+      const key = getKatanaItemCategory(item, statusCategories)
+      counts[key] = (counts[key] ?? 0) + 1
+    }
+    return counts
+  }, [items, statusCategories])
+
   // Katana's four entity types have unrelated status vocabularies, so one flat
   // status-grouped list mixes scales that cannot be compared. Group by type first.
-  const sections = useMemo(() => groupKatanaItemsByType(items), [items])
+  const sections = useMemo(
+    () =>
+      groupKatanaItemsByType(
+        items.filter((item) => getKatanaItemCategory(item, statusCategories) === category)
+      ),
+    [category, items, statusCategories]
+  )
 
   if (!checked) {
     return (
@@ -137,8 +160,8 @@ export function KatanaWorkItemList({
   }
 
   return (
-    <div className="mt-4">
-      <div className="mb-3 flex items-center gap-2">
+    <div className="mt-4 flex min-h-0 flex-1 flex-col">
+      <div className="mb-3 flex shrink-0 items-center gap-2">
         <Select value={selectedProjectId} onValueChange={onSelectProject}>
           <SelectTrigger className="h-8 w-[260px] text-[12px]">
             <SelectValue
@@ -159,6 +182,30 @@ export function KatanaWorkItemList({
         {loading ? <LoaderCircle className="size-4 animate-spin text-muted-foreground" /> : null}
       </div>
 
+      <div className="mb-2 flex shrink-0 items-center gap-1 border-b border-border/50">
+        {KATANA_CATEGORY_ORDER.map((tab) => {
+          const active = tab === category
+          const count = countByCategory[tab] ?? 0
+          return (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setCategory(tab)}
+              aria-pressed={active}
+              className={cn(
+                '-mb-px flex items-center gap-1.5 border-b-2 px-3 py-1.5 text-[12px] transition-colors',
+                active
+                  ? 'border-foreground/60 text-foreground'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
+              )}
+            >
+              <span>{KATANA_CATEGORY_LABELS[tab]}</span>
+              <span className="text-[11px] text-muted-foreground/70">{count}</span>
+            </button>
+          )
+        })}
+      </div>
+
       {/* An empty list and a failed read must never look alike. */}
       {error ? (
         <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2">
@@ -172,15 +219,21 @@ export function KatanaWorkItemList({
         </div>
       ) : null}
 
-      {!error && !loading && items.length === 0 ? (
+      {!error && !loading && sections.length === 0 ? (
         <Centered>
           <p className="text-[13px] text-muted-foreground">
-            {translate('components.KatanaWorkItemList.empty', 'No work items in this project.')}
+            {items.length === 0
+              ? translate('components.KatanaWorkItemList.empty', 'No work items in this project.')
+              : translate(
+                  'components.KatanaWorkItemList.emptyCategory',
+                  'Nothing in {{category}}.',
+                  { category: KATANA_CATEGORY_LABELS[category] }
+                )}
           </p>
         </Centered>
       ) : null}
 
-      <div className="space-y-4">
+      <div className="scrollbar-sleek min-h-0 flex-1 space-y-4 overflow-y-auto">
         {sections.map((section) => (
           <section key={section.type}>
             <header className="flex h-8 items-center gap-2 border-b border-border/50 px-3">

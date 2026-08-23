@@ -16345,7 +16345,8 @@
       "startWorkspace": "Start a workspace for this item",
       "startHere": "Work on this in {{workspace}} (no new worktree)",
       "startHereUnavailable": "Open a workspace first to work on this without a new worktree",
-      "startWorktree": "Start this in a new worktree"
+      "startWorktree": "Start this in a new worktree",
+      "emptyCategory": "Nothing in {{category}}."
     },
     "TaskPage": {
       "katanaLinkSourceUnavailable": "Couldn’t link this Katana item. Reconnect Katana or pick the matching account, then try again.",

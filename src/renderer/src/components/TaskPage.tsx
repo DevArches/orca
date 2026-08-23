@@ -428,7 +428,12 @@ import {
   getKatanaItemUrl,
   getKatanaItemWorkspaceSeed
 } from './task-page-katana-item-link'
-import { buildKatanaStatusMeta, type KatanaStatusMeta } from './katana-status-presentation'
+import {
+  buildKatanaStatusCategories,
+  buildKatanaStatusMeta,
+  type KatanaCategory,
+  type KatanaStatusMeta
+} from './katana-status-presentation'
 import { launchAgentBackgroundSession } from '@/lib/launch-agent-background-session'
 import { pickTuiAgent } from '../../../shared/tui-agent-selection'
 import type { KatanaProject, KatanaWorkEntitySummary } from '../../../shared/katana-types'
@@ -4649,6 +4654,9 @@ export default function TaskPage(): React.JSX.Element {
   const [katanaLoading, setKatanaLoading] = useState(false)
   const [katanaError, setKatanaError] = useState<string | null>(null)
   const [katanaStatusMeta, setKatanaStatusMeta] = useState<Record<string, KatanaStatusMeta>>({})
+  const [katanaStatusCategories, setKatanaStatusCategories] = useState<
+    Record<string, KatanaCategory>
+  >({})
   const [jiraIssues, setJiraIssues] = useState<JiraIssue[]>([])
   const [jiraLoading, setJiraLoading] = useState(false)
   const [jiraError, setJiraError] = useState<TaskPageJiraLoadError | null>(null)
@@ -8993,12 +9001,14 @@ export default function TaskPage(): React.JSX.Element {
       .then((pools) => {
         if (!cancelled) {
           setKatanaStatusMeta(buildKatanaStatusMeta(pools.flat()))
+          setKatanaStatusCategories(buildKatanaStatusCategories(pools.flat()))
         }
       })
       .catch(() => {
         // Non-fatal: rows fall back to the raw status key rather than losing the list.
         if (!cancelled) {
           setKatanaStatusMeta({})
+          setKatanaStatusCategories({})
         }
       })
     return () => {
@@ -11129,20 +11139,23 @@ export default function TaskPage(): React.JSX.Element {
               </div>
             </div>
           ) : taskSource === 'katana' ? (
-            <KatanaWorkItemList
-              checked={katanaStatusChecked}
-              connected={katanaStatus.connected}
-              currentWorkspaceName={activeKatanaWorkspace?.displayName ?? null}
-              error={katanaError}
-              items={katanaItems}
-              loading={katanaLoading}
-              onSelectProject={setSelectedKatanaProjectId}
-              onStartHere={handleStartKatanaItemHere}
-              onStartWorktree={handleUseKatanaItem}
-              projects={katanaProjects}
-              selectedProjectId={selectedKatanaProjectId}
-              statusMeta={katanaStatusMeta}
-            />
+            <div className="flex min-h-0 min-w-0 max-h-full flex-1 flex-col overflow-hidden">
+              <KatanaWorkItemList
+                statusCategories={katanaStatusCategories}
+                checked={katanaStatusChecked}
+                connected={katanaStatus.connected}
+                currentWorkspaceName={activeKatanaWorkspace?.displayName ?? null}
+                error={katanaError}
+                items={katanaItems}
+                loading={katanaLoading}
+                onSelectProject={setSelectedKatanaProjectId}
+                onStartHere={handleStartKatanaItemHere}
+                onStartWorktree={handleUseKatanaItem}
+                projects={katanaProjects}
+                selectedProjectId={selectedKatanaProjectId}
+                statusMeta={katanaStatusMeta}
+              />
+            </div>
           ) : taskSource === 'jira' ? (
             !jiraStatusReady ? (
               <div className="mt-4 flex items-center justify-center py-14">
