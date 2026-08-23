@@ -16342,12 +16342,17 @@
       "selectProject": "Select a project",
       "loadFailed": "Couldn’t load Katana items",
       "empty": "No work items in this project.",
-      "startWorkspace": "Start a workspace for this item"
+      "startWorkspace": "Start a workspace for this item",
+      "startHere": "Work on this in {{workspace}} (no new worktree)",
+      "startHereUnavailable": "Open a workspace first to work on this without a new worktree",
+      "startWorktree": "Start this in a new worktree"
     },
     "TaskPage": {
       "katanaLinkSourceUnavailable": "Couldn’t link this Katana item. Reconnect Katana or pick the matching account, then try again.",
       "katanaLinkUrlUnavailable": "Couldn’t build a link for this Katana item. Reconnect the account and try again.",
-      "katanaSourceLabel": "Katana"
+      "katanaSourceLabel": "Katana",
+      "katanaNoAgent": "No coding agent is available to start this item.",
+      "katanaStartHereFailed": "Couldn’t start this Katana item in the current workspace."
     }
   },
   "dashboardPopout": {

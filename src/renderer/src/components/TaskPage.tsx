@@ -423,9 +423,20 @@ import { TaskPageJiraSortControls } from './task-page-jira-sort-controls'
 import { bindTaskPageJiraItemSourceContext } from './task-page-jira-item-source-context'
 import { KatanaWorkItemList } from './KatanaWorkItemList'
 import { bindTaskPageKatanaItemSourceContext } from './task-page-katana-item-source-context'
-import { getKatanaItemUrl, getKatanaItemWorkspaceSeed } from './task-page-katana-item-link'
+import {
+  buildKatanaItemPrompt,
+  getKatanaItemUrl,
+  getKatanaItemWorkspaceSeed
+} from './task-page-katana-item-link'
+import { buildKatanaStatusMeta, type KatanaStatusMeta } from './katana-status-presentation'
+import { launchAgentBackgroundSession } from '@/lib/launch-agent-background-session'
+import { pickTuiAgent } from '../../../shared/tui-agent-selection'
 import type { KatanaProject, KatanaWorkEntitySummary } from '../../../shared/katana-types'
-import { katanaListProjects, katanaListWorkEntities } from '@/runtime/runtime-katana-client'
+import {
+  katanaListProjects,
+  katanaListWorkEntities,
+  katanaListWorkStatuses
+} from '@/runtime/runtime-katana-client'
 import {
   isAccountBackedTaskProvider,
   normalizeVisibleTaskProviders,
@@ -3380,6 +3391,11 @@ export default function TaskPage(): React.JSX.Element {
     () => getSettingsFocusedExecutionHostId(settings),
     [settings]
   )
+  const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
+  // "Work here" targets whatever workspace is open; without one there is nothing to run in.
+  const activeKatanaWorkspace = useAppStore((s) =>
+    activeWorktreeId ? (s.getKnownWorktreeById(activeWorktreeId) ?? null) : null
+  )
   const activeKatanaAccount = useMemo(
     () =>
       katanaStatus.accounts.find((account) => account.id === katanaStatus.activeAccountId) ??
@@ -4632,6 +4648,7 @@ export default function TaskPage(): React.JSX.Element {
   const [katanaItems, setKatanaItems] = useState<KatanaWorkEntitySummary[]>([])
   const [katanaLoading, setKatanaLoading] = useState(false)
   const [katanaError, setKatanaError] = useState<string | null>(null)
+  const [katanaStatusMeta, setKatanaStatusMeta] = useState<Record<string, KatanaStatusMeta>>({})
   const [jiraIssues, setJiraIssues] = useState<JiraIssue[]>([])
   const [jiraLoading, setJiraLoading] = useState(false)
   const [jiraError, setJiraError] = useState<TaskPageJiraLoadError | null>(null)
@@ -8959,6 +8976,36 @@ export default function TaskPage(): React.JSX.Element {
     }
   }, [katanaStatus, katanaTaskSourceContext, selectedKatanaProjectId, settings, taskSource])
 
+  useEffect(() => {
+    if (taskSource !== 'katana' || !katanaStatus.connected || !selectedKatanaProjectId) {
+      return
+    }
+    let cancelled = false
+    // Only features and tickets have configurable statuses; todos and questions are binary.
+    void Promise.all(
+      (['feature', 'ticket'] as const).map((entityType) =>
+        katanaListWorkStatuses(katanaTaskSourceContext ?? settings, {
+          projectPublicId: selectedKatanaProjectId,
+          entityType
+        })
+      )
+    )
+      .then((pools) => {
+        if (!cancelled) {
+          setKatanaStatusMeta(buildKatanaStatusMeta(pools.flat()))
+        }
+      })
+      .catch(() => {
+        // Non-fatal: rows fall back to the raw status key rather than losing the list.
+        if (!cancelled) {
+          setKatanaStatusMeta({})
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [katanaStatus, katanaTaskSourceContext, selectedKatanaProjectId, settings, taskSource])
+
   const openComposerForKatanaItem = useCallback(
     (item: KatanaWorkEntitySummary): void => {
       const taskSourceContext = bindTaskPageKatanaItemSourceContext({
@@ -9018,6 +9065,53 @@ export default function TaskPage(): React.JSX.Element {
       openComposerForKatanaItem(item)
     },
     [openComposerForKatanaItem]
+  )
+
+  const handleStartKatanaItemHere = useCallback(
+    (item: KatanaWorkEntitySummary): void => {
+      const worktreeId = activeKatanaWorkspace?.id
+      if (!worktreeId) {
+        return
+      }
+      useAppStore.getState().recordFeatureInteraction('katana-tasks')
+      const store = useAppStore.getState()
+      void store
+        .ensureDetectedAgents()
+        .then((detected) => {
+          const agent = pickTuiAgent(
+            settings?.defaultTuiAgent,
+            new Set(detected),
+            settings?.disabledTuiAgents
+          )
+          if (!agent) {
+            toast.error(
+              translate(
+                'components.TaskPage.katanaNoAgent',
+                'No coding agent is available to start this item.'
+              )
+            )
+            return null
+          }
+          return launchAgentBackgroundSession({
+            agent,
+            worktreeId,
+            prompt: buildKatanaItemPrompt(item),
+            launchSource: 'sidebar',
+            title: `${item.publicId} ${item.title}`.trim()
+          })
+        })
+        .catch((error: unknown) => {
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : translate(
+                  'components.TaskPage.katanaStartHereFailed',
+                  'Couldn’t start this Katana item in the current workspace.'
+                )
+          )
+        })
+    },
+    [activeKatanaWorkspace, settings]
   )
 
   const taskPageListChromeHidden = shouldHideTaskPageListChrome({
@@ -11036,15 +11130,18 @@ export default function TaskPage(): React.JSX.Element {
             </div>
           ) : taskSource === 'katana' ? (
             <KatanaWorkItemList
+              checked={katanaStatusChecked}
+              connected={katanaStatus.connected}
+              currentWorkspaceName={activeKatanaWorkspace?.displayName ?? null}
+              error={katanaError}
               items={katanaItems}
+              loading={katanaLoading}
+              onSelectProject={setSelectedKatanaProjectId}
+              onStartHere={handleStartKatanaItemHere}
+              onStartWorktree={handleUseKatanaItem}
               projects={katanaProjects}
               selectedProjectId={selectedKatanaProjectId}
-              onSelectProject={setSelectedKatanaProjectId}
-              loading={katanaLoading}
-              error={katanaError}
-              connected={katanaStatus.connected}
-              checked={katanaStatusChecked}
-              onStartWorkspace={handleUseKatanaItem}
+              statusMeta={katanaStatusMeta}
             />
           ) : taskSource === 'jira' ? (
             !jiraStatusReady ? (

@@ -46,3 +46,20 @@ export function getKatanaItemWorkspaceSeed(
   const title = item.title.trim()
   return title ? `${item.publicId} ${title}` : item.publicId
 }
+
+/**
+ * Prompt for running an item in an existing workspace.
+ *
+ * Names the public id rather than only the URL: the agent has Katana's MCP tools, and
+ * looking the item up by id is more reliable than following a link whose origin this
+ * build cannot guarantee (see getKatanaItemUrl).
+ */
+export function buildKatanaItemPrompt(
+  item: Pick<KatanaWorkEntitySummary, 'publicId' | 'title' | 'type'>
+): string {
+  return [
+    `Work on Katana ${item.type} ${item.publicId}: ${item.title}`.trim(),
+    '',
+    `Read the item first with katana_get_work_entity for ${item.publicId}, then implement it in the current workspace.`
+  ].join('\n')
+}
