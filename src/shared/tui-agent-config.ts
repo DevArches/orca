@@ -50,15 +50,19 @@ export type TuiAgentConfig = {
   ctrlEnterEncoding?: 'csi-u'
 }
 
+// Why: `claude --prefill <text>` seeds the input without submitting, avoiding the paste-after-ready race (PR https://github.com/stablyai/orca/pull/926).
+// Shared by 'spark-claude' below, which execs into this same binary via a different launch command.
+const CLAUDE_TUI_CONFIG: TuiAgentConfig = {
+  detectCmd: 'claude',
+  launchCmd: 'claude',
+  expectedProcess: 'claude',
+  promptInjectionMode: 'argv',
+  draftPromptFlag: '--prefill'
+}
+
 export const TUI_AGENT_CONFIG: Record<TuiAgent, TuiAgentConfig> = {
-  claude: {
-    detectCmd: 'claude',
-    launchCmd: 'claude',
-    expectedProcess: 'claude',
-    promptInjectionMode: 'argv',
-    // Why: `claude --prefill <text>` seeds the input without submitting, avoiding the paste-after-ready race (PR https://github.com/stablyai/orca/pull/926).
-    draftPromptFlag: '--prefill'
-  },
+  claude: CLAUDE_TUI_CONFIG,
+  'spark-claude': { ...CLAUDE_TUI_CONFIG, detectCmd: 'spark-claude', launchCmd: 'spark-claude' },
   'claude-agent-teams': {
     // Why: an Orca-provided launch mode, not a separate binary; detection follows the Orca CLI.
     detectCmd: 'orca',

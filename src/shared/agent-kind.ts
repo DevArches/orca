@@ -16,6 +16,8 @@ type ConcreteAgentKind = Exclude<AgentKind, 'other'>
 const TUI_AGENT_KIND_BY_AGENT = {
   claude: 'claude-code',
   'claude-agent-teams': 'claude-agent-teams',
+  // Why: same Claude Code product/binary, different backend — not a distinct telemetry kind.
+  'spark-claude': 'claude-code',
   openclaude: 'openclaude',
   codex: 'codex',
   autohand: 'autohand',
