@@ -128,7 +128,8 @@ function renderLocalRows(handlers: {
       projectHostSetups={[]}
       sshConnectionStates={new Map()}
       runtimeStatusByEnvironmentId={new Map()}
-      automationHostTarget={null}
+      resolveAutomationHostTarget={() => null}
+      automationSourceLabelById={new Map()}
       automationSourceHostAvailabilityById={new Map()}
       hostLabelById={new Map()}
       onSelect={handlers.onSelect}

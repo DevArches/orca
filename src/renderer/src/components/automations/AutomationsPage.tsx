@@ -83,8 +83,16 @@ import {
   listAutomationRunsForTarget,
   listAutomationsForTarget,
   runAutomationNowForTarget,
-  updateAutomationForTarget
+  updateAutomationForTarget,
+  type AutomationHostTarget
 } from './automation-host-client'
+import {
+  buildAutomationHostSources,
+  buildAutomationSourceLabels,
+  fetchAutomationsAcrossHosts,
+  getAutomationSourceTarget,
+  type AutomationHostFanOutResult
+} from './automation-host-fan-out'
 import type { FetchExternalAutomationRuns } from './ExternalAutomationRunTable'
 import {
   AUTOMATION_DEFAULT_TIME,
@@ -169,6 +177,10 @@ export default function AutomationsPage(): React.JSX.Element {
   const [automations, setAutomations] = useState<Automation[]>([])
   const [runs, setRuns] = useState<AutomationRun[]>([])
   const [automationHostTargetKey, setAutomationHostTargetKey] = useState<string | null>(null)
+  // Why: the list merges every host, so each row's owning host has to be carried
+  // alongside it — a remote server's automations report runContext.hostId 'local'.
+  const [hostFanOut, setHostFanOut] = useState<AutomationHostFanOutResult | null>(null)
+  const unreachableHostKeysRef = useRef<string>('')
   const [selectedAutomationRuns, setSelectedAutomationRuns] = useState<{
     automationId: string | null
     runs: AutomationRun[]
@@ -439,6 +451,20 @@ export default function AutomationsPage(): React.JSX.Element {
     () => getAutomationHostTargetFromKey(automationHostTargetKey),
     [automationHostTargetKey]
   )
+  // Why: every row action (run/edit/toggle/delete) must go to the host the row was
+  // fetched from, not to whichever host the page happens to consider current.
+  const targetForAutomation = useCallback(
+    (automation: Pick<Automation, 'id'>): AutomationHostTarget => {
+      // A null key predates any fetch; local is what the callers already fell back to.
+      const fallback: AutomationHostTarget = automationHostTarget ?? { kind: 'local' }
+      return hostFanOut ? getAutomationSourceTarget(automation.id, hostFanOut, fallback) : fallback
+    },
+    [automationHostTarget, hostFanOut]
+  )
+  const automationSourceLabelById = useMemo(
+    () => (hostFanOut ? buildAutomationSourceLabels(hostFanOut) : new Map<string, string>()),
+    [hostFanOut]
+  )
 
   useEffect(() => {
     for (const [workspaceId, worktree] of worktreeMap) {
@@ -706,7 +732,7 @@ export default function AutomationsPage(): React.JSX.Element {
         projectHostSetups,
         sshConnectionStates,
         runtimeStatusByEnvironmentId,
-        automationHostTarget,
+        automationHostTarget: targetForAutomation(selected),
         sourceHostAvailability: automationSourceHostAvailabilityById.get(selected.id)
       })
     : null
@@ -774,11 +800,25 @@ export default function AutomationsPage(): React.JSX.Element {
       ? getAutomationTargetFromHostId(pendingNavigation.hostId)
       : getAutomationListTarget(settings)
     try {
-      const [nextAutomations, nextRuns, nextExternalManagers] = await Promise.all([
-        listAutomationsForTarget(automationHostTarget),
-        listAutomationRunsForTarget(automationHostTarget),
+      const [fanOut, nextExternalManagers] = await Promise.all([
+        fetchAutomationsAcrossHosts(buildAutomationHostSources(runtimeEnvironments)),
         window.api.automations.listExternalManagers()
       ])
+      const nextAutomations = fanOut.automations
+      const nextRuns = fanOut.runs
+      // Why: a host that dropped out must say so once. Silently showing a shorter
+      // list is indistinguishable from that host simply having no automations.
+      const unreachableKeys = fanOut.unreachable.map((source) => source.key).join(',')
+      if (unreachableKeys && unreachableKeys !== unreachableHostKeysRef.current) {
+        toast.error(
+          translate(
+            'auto.components.automations.AutomationsPage.hostsUnreachable',
+            'Could not reach {{value0}}. Its automations are not listed.',
+            { value0: fanOut.unreachable.map((source) => source.label).join(', ') }
+          )
+        )
+      }
+      unreachableHostKeysRef.current = unreachableKeys
       const currentSelectedId = useAppStore.getState().selectedAutomationId
       const hasCurrentSelection = nextAutomations.some(
         (automation) => automation.id === currentSelectedId
@@ -792,10 +832,14 @@ export default function AutomationsPage(): React.JSX.Element {
         nextSelectedId = nextAutomations[0]?.id ?? null
       }
       const nextSelectedRuns = nextSelectedId
-        ? await listAutomationRunsForTarget(automationHostTarget, nextSelectedId)
+        ? await listAutomationRunsForTarget(
+            getAutomationSourceTarget(nextSelectedId, fanOut, automationHostTarget),
+            nextSelectedId
+          )
         : []
       setAutomations(nextAutomations)
       setRuns(nextRuns)
+      setHostFanOut(fanOut)
       setAutomationHostTargetKey(getAutomationHostTargetKey(automationHostTarget))
       setSelectedAutomationRuns({
         automationId: nextSelectedId,
@@ -823,7 +867,7 @@ export default function AutomationsPage(): React.JSX.Element {
     } finally {
       setIsLoading(false)
     }
-  }, [selectAutomationId, settings])
+  }, [runtimeEnvironments, selectAutomationId, settings])
 
   useEffect(() => {
     if (!pendingAutomationRunNavigation || isLoading) {
@@ -878,7 +922,7 @@ export default function AutomationsPage(): React.JSX.Element {
       pendingAutomationRunNavigation.hostId
         ? getAutomationTargetFromHostId(pendingAutomationRunNavigation.hostId)
         : selected
-          ? getAutomationOwnerTarget(selected, automationHostTarget)
+          ? getAutomationOwnerTarget(selected, targetForAutomation(selected))
           : getAutomationListTarget(settings)
     void listAutomationRunsForTarget(target, automationId).then((nextRuns) => {
       if (!cancelled) {
@@ -888,7 +932,7 @@ export default function AutomationsPage(): React.JSX.Element {
     return () => {
       cancelled = true
     }
-  }, [automationHostTarget, pendingAutomationRunNavigation, selected, selected?.id, runs, settings])
+  }, [pendingAutomationRunNavigation, selected, selected?.id, runs, settings, targetForAutomation])
 
   useEffect(() => {
     const onAutomationsChanged = (): void => {
@@ -1423,7 +1467,7 @@ export default function AutomationsPage(): React.JSX.Element {
       if (editingAutomationId) {
         try {
           currentAutomation =
-            (await listAutomationsForTarget(getAutomationListTarget(settings))).find(
+            (await listAutomationsForTarget(targetForAutomation({ id: editingAutomationId }))).find(
               (automation) => automation.id === editingAutomationId
             ) ?? currentAutomation
         } catch {
@@ -1452,7 +1496,11 @@ export default function AutomationsPage(): React.JSX.Element {
       }
       const automation = editingAutomationId
         ? currentAutomation
-          ? await updateAutomationForTarget(currentAutomation, updates, automationHostTarget)
+          ? await updateAutomationForTarget(
+              currentAutomation,
+              updates,
+              targetForAutomation(currentAutomation)
+            )
           : await window.api.automations.update({
               id: editingAutomationId,
               updates
@@ -1517,13 +1565,13 @@ export default function AutomationsPage(): React.JSX.Element {
     await updateAutomationForTarget(
       automation,
       { enabled: !automation.enabled },
-      automationHostTarget
+      targetForAutomation(automation)
     )
     await refresh()
   }
 
   const deleteAutomation = async (automation: Automation): Promise<void> => {
-    await deleteAutomationForTarget(automation, automationHostTarget)
+    await deleteAutomationForTarget(automation, targetForAutomation(automation))
     if (useAppStore.getState().selectedAutomationId === automation.id) {
       selectAutomationId(null)
       setIsDetailOpen(false)
@@ -1598,14 +1646,14 @@ export default function AutomationsPage(): React.JSX.Element {
       projectHostSetups,
       sshConnectionStates,
       runtimeStatusByEnvironmentId,
-      automationHostTarget,
+      automationHostTarget: targetForAutomation(automation),
       sourceHostAvailability: automationSourceHostAvailabilityById.get(automation.id)
     })
     if (!availability.canRunNow) {
       toast.error(availability.message)
       return
     }
-    await runAutomationNowForTarget(automation, automationHostTarget)
+    await runAutomationNowForTarget(automation, targetForAutomation(automation))
     useAppStore.getState().recordFeatureInteraction('automation-run')
     await hydratePersistedUIState()
     await refresh()
@@ -1623,7 +1671,7 @@ export default function AutomationsPage(): React.JSX.Element {
     rerunRunIdsInFlightRef.current.add(runId)
     setRerunRunIdsInFlight(new Set(rerunRunIdsInFlightRef.current))
     try {
-      await runAutomationNowForTarget(automation, automationHostTarget)
+      await runAutomationNowForTarget(automation, targetForAutomation(automation))
       await hydratePersistedUIState()
       await refresh()
       toast.message(
@@ -2057,7 +2105,8 @@ export default function AutomationsPage(): React.JSX.Element {
           projectHostSetups={projectHostSetups}
           sshConnectionStates={sshConnectionStates}
           runtimeStatusByEnvironmentId={runtimeStatusByEnvironmentId}
-          automationHostTarget={automationHostTarget}
+          resolveAutomationHostTarget={targetForAutomation}
+          automationSourceLabelById={automationSourceLabelById}
           automationSourceHostAvailabilityById={automationSourceHostAvailabilityById}
           hostLabelById={hostLabelById}
           externalActionKey={externalActionKey}

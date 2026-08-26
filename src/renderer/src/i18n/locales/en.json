@@ -15249,7 +15249,8 @@
           "newAutomation": "New Automation",
           "rowActions": "Automation actions",
           "tableLastRun": "Last run",
-          "noListMatches": "No automations match."
+          "noListMatches": "No automations match.",
+          "hostsUnreachable": "Could not reach {{value0}}. Its automations are not listed."
         },
         "AutomationsPageSkeleton": {
           "55527b7bcf": "Loading automations"

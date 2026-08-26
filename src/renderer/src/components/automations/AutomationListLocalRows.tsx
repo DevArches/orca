@@ -56,7 +56,8 @@ export function AutomationListLocalRows({
   projectHostSetups,
   sshConnectionStates,
   runtimeStatusByEnvironmentId,
-  automationHostTarget,
+  resolveAutomationHostTarget,
+  automationSourceLabelById,
   automationSourceHostAvailabilityById,
   hostLabelById,
   onSelect,
@@ -78,7 +79,8 @@ export function AutomationListLocalRows({
     string,
     { status: RuntimeStatus | null; checkedAt: number }
   >
-  automationHostTarget: AutomationHostTarget | null
+  resolveAutomationHostTarget: (automation: { id: string }) => AutomationHostTarget | null
+  automationSourceLabelById: ReadonlyMap<string, string>
   automationSourceHostAvailabilityById: ReadonlyMap<string, TaskSourceHostAvailability[]>
   hostLabelById: ReadonlyMap<string, string>
   onSelect: (automationId: string) => void
@@ -101,7 +103,7 @@ export function AutomationListLocalRows({
           projectHostSetups,
           sshConnectionStates,
           runtimeStatusByEnvironmentId,
-          automationHostTarget,
+          automationHostTarget: resolveAutomationHostTarget(automation),
           sourceHostAvailability: automationSourceHostAvailabilityById.get(automation.id)
         })
         const projectLabel =
@@ -113,12 +115,16 @@ export function AutomationListLocalRows({
           : translate('auto.components.automations.AutomationsPage.paused', 'Paused')
         const isSelected = isSelectedLocal && selectedId === automation.id
         const agentLabel = getAgentLabel(automation.agentId)
+        // Why: prefer the host the row was fetched from. A remote server reports its
+        // own automations as runContext.hostId 'local', which would read as this desktop.
         const hostId =
           automation.runContext?.hostId ??
           (automationRepo ? getRepoExecutionHostId(automationRepo) : null)
-        const hostLabel = hostId
-          ? (hostLabelById.get(hostId) ?? getExecutionHostLabel(hostId))
-          : getLocalExecutionHostLabel()
+        const hostLabel =
+          automationSourceLabelById.get(automation.id) ??
+          (hostId
+            ? (hostLabelById.get(hostId) ?? getExecutionHostLabel(hostId))
+            : getLocalExecutionHostLabel())
         const lastRun = lastRunByAutomationId.get(automation.id)
         const lastRunSnapshot = getLocalAutomationLastRunSnapshot(automation, lastRun)
         const lastRunCost =

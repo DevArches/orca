@@ -63,7 +63,8 @@ type AutomationsListPanelProps = {
     string,
     { status: RuntimeStatus | null; checkedAt: number }
   >
-  automationHostTarget: AutomationHostTarget | null
+  resolveAutomationHostTarget: (automation: { id: string }) => AutomationHostTarget | null
+  automationSourceLabelById: ReadonlyMap<string, string>
   automationSourceHostAvailabilityById: ReadonlyMap<string, TaskSourceHostAvailability[]>
   hostLabelById: ReadonlyMap<string, string>
   externalActionKey: string | null
@@ -108,7 +109,8 @@ export function AutomationsListPanel({
   projectHostSetups,
   sshConnectionStates,
   runtimeStatusByEnvironmentId,
-  automationHostTarget,
+  resolveAutomationHostTarget,
+  automationSourceLabelById,
   automationSourceHostAvailabilityById,
   hostLabelById,
   externalActionKey,
@@ -266,7 +268,8 @@ export function AutomationsListPanel({
                         projectHostSetups={projectHostSetups}
                         sshConnectionStates={sshConnectionStates}
                         runtimeStatusByEnvironmentId={runtimeStatusByEnvironmentId}
-                        automationHostTarget={automationHostTarget}
+                        resolveAutomationHostTarget={resolveAutomationHostTarget}
+                        automationSourceLabelById={automationSourceLabelById}
                         automationSourceHostAvailabilityById={automationSourceHostAvailabilityById}
                         hostLabelById={hostLabelById}
                         onSelect={(automationId) => {
